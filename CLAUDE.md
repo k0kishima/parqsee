@@ -130,7 +130,13 @@ Each folder under `frontend/src/features/` owns its own `components/`,
   name (`lib/recent-file-labels.ts`). `layout` imports the panel by file,
   not through the index, which would cycle back through the Welcome route
 - `workspace` — main layout: sidebar, header, tab hosting; `api/` for workspace roots
-- `file-explorer` — tree over the workspace roots, search, breadcrumb (bounded by the root), context menu
+- `file-explorer` — tree over the workspace roots, search, breadcrumb (bounded by the root), context menu.
+  The folder just picked in the dialog (`openedRoot` from `WorkspaceContext`, numbered per
+  pick) is expanded, scrolled to the top of the explorer once its listing is in and lit once,
+  with the search cleared so its filter cannot hide the row: a new root goes to the end of a
+  tree that may already fill the sidebar, where nothing else says the pick took. A folder that
+  is a root already keeps its place — on both sides, the store's order is the tree's — and is
+  revealed the same way
 - `file-viewer` — data table (column-virtualized), pagination, search bar,
   the filter bar (on screen from the moment a file opens; a row starts with
   no column picked — a dimmed placeholder, not the file's first column, so
@@ -155,7 +161,8 @@ Each folder under `frontend/src/features/` owns its own `components/`,
   `FilterBarHandle.addConditions` and applies at once, replacing a condition on
   the same column with the same operator (also interchanging `<` / `<=` at
   day-end) so a narrower bucket does not stack on the wider one. The rows
-  that arrive this way light up once (`.filter-arrived` in `index.css`) and
+  that arrive this way light up once (`.arrived` in `index.css`, the same fade the explorer
+  gives the folder just picked) and
   the first takes focus, since the click's effect lands in the grid, the
   footer and the bar at once with nothing to say so; a value or the NULL
   row also closes the panel — one value leaves nothing to chart — while a

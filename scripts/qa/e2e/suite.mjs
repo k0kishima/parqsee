@@ -844,6 +844,31 @@ await scenario('S9-explorer', async ({ page, bridge }) => {
   const n4 = await names();
   check('S9.secondRoot', n4[0] === base(FIX) && n4.includes('dir with space') && n4.some(n => n.startsWith('inner.parquet')) && n4.some(n => n.startsWith('UPPER.PARQUET')), `${n4.slice(-4)} (${n4.length})`);
   check('S9.rootsStored', (await bridge.call('list_workspace_roots')).length === 2);
+  // The second root landed under a tree that fills the sidebar: the explorer
+  // scrolled so its row and its one file are in view, and lit the row once
+  // (the fade takes 1.5 s). With so little under the row it cannot reach the
+  // top; the first root, picked again below, has the entries to get there.
+  // Positions are measured to the pixel: WebKit lands the row a fraction
+  // above the box's edge.
+  const revealed = async (dir) => {
+    const lit = await page.waitForFunction(d => document.querySelector(`.py-1 .group[title="${d}"]`)?.classList.contains('arrived'), dir, { timeout: 2000 }).then(() => true, () => false);
+    return page.evaluate(([d, lit]) => {
+      const row = document.querySelector(`.py-1 .group[title="${d}"]`);
+      const box = row.closest('.overflow-y-auto').getBoundingClientRect();
+      const r = row.getBoundingClientRect(), subtree = row.parentElement.getBoundingClientRect();
+      const within = (rect) => rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+      return { lit, top: Math.round(r.top - box.top), inView: within(r), subtreeInView: within(subtree), filter: document.querySelector('input[placeholder="Filter files..."]').value };
+    }, [dir, lit]);
+  };
+  const second = await revealed(`${FIX}/paths/dir with space`);
+  check('S9.secondRootRevealed', second.lit && second.inView && second.subtreeInView, JSON.stringify(second));
+  // The first root picked again, with a search in the box: it stays first,
+  // in the store too, and is revealed the same way with the search cleared.
+  await page.fill('input[placeholder="Filter files..."]', 'zzz');
+  await openFolder(page, FIX);
+  const first = await revealed(FIX);
+  const stored = (await bridge.call('list_workspace_roots')).map(r => r.path);
+  check('S9.rootPickedAgainStays', first.lit && first.inView && first.top === 0 && first.filter === '' && (await names())[0] === base(FIX) && stored.join() === `${FIX},${FIX}/paths/dir with space`, `${JSON.stringify(first)} stored=${stored.map(base)}`);
   // Remove the second root from its row.
   await removeRoot(page, `${FIX}/paths/dir with space`);
   // (paths/dir with space is still listed as a subfolder of the first root; only its root row goes.)
