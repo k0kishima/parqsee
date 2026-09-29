@@ -395,6 +395,24 @@ describe('WorkspaceProvider workspace roots', () => {
     expect(open).toHaveBeenCalledWith({ directory: true, multiple: false });
     expect(addWorkspaceRoot).toHaveBeenCalledWith('/Users/me/data');
     expect(result.current.roots).toEqual([{ path: '/Users/me/data', name: 'data' }]);
+    expect(result.current.openedRoot).toEqual({ path: '/Users/me/data', seq: 1 });
+  });
+
+  it('keeps a root picked again where it was, and announces the pick anyway', async () => {
+    vi.mocked(listWorkspaceRoots).mockResolvedValueOnce([{ path: '/a', name: 'a' }, { path: '/b', name: 'b' }]);
+    vi.mocked(open).mockResolvedValueOnce('/a');
+    const { result } = renderWorkspace();
+    await waitFor(() => expect(result.current.roots).toHaveLength(2));
+    expect(result.current.openedRoot).toBeNull();
+
+    await act(() => result.current.openFolderDialog());
+
+    expect(result.current.roots).toEqual([{ path: '/a', name: 'a' }, { path: '/b', name: 'b' }]);
+    expect(result.current.openedRoot).toEqual({ path: '/a', seq: 1 });
+
+    vi.mocked(open).mockResolvedValueOnce('/a');
+    await act(() => result.current.openFolderDialog());
+    expect(result.current.openedRoot).toEqual({ path: '/a', seq: 2 });
   });
 
   it('adds nothing when the dialog is cancelled', async () => {
