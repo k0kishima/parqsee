@@ -164,6 +164,15 @@ describe('FileExplorer', () => {
       expect(names).toEqual(['test', 'b']);
     });
 
+    it('leaves a pick alone once its root is closed', async () => {
+      // The workspace is mounted again by the next file with the last pick
+      // still in hand; the folder is no root any more and is not listed.
+      render(<FileExplorer {...defaultProps} roots={[]} openedRoot={{ path: '/test', seq: 1 }} />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(mockListDirectory).not.toHaveBeenCalled();
+      expect(screen.getByText('Open a folder to browse Parquet files')).toBeInTheDocument();
+    });
+
     it('drops a removed root from the tree', async () => {
       const { rerender } = render(<FileExplorer {...defaultProps} />);
       await waitFor(() => expect(screen.getByText('data.parquet')).toBeInTheDocument());

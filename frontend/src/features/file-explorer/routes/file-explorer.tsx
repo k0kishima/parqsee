@@ -111,9 +111,12 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
 
-  // The last rendered tree, readable from callbacks without retriggering them.
+  // The last rendered tree and roots, readable from callbacks and effects
+  // without retriggering them.
   const treeRef = useRef<FileEntry[]>([]);
   treeRef.current = tree;
+  const rootsRef = useRef(roots);
+  rootsRef.current = roots;
   // Listings in flight, so two callers wanting the same folder (a root
   // being added and the active file inside it being revealed) share one.
   const inflightRef = useRef(new Map<string, Promise<void>>());
@@ -167,9 +170,14 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
 
   // The root just picked in the dialog. `reveal` on the root itself lists
   // it when it is not listed yet — for a new root the effect above has
-  // already started that, and the two share one listing.
+  // already started that, and the two share one listing. The pick outlives
+  // its root: the workspace is unmounted once the last root and tab are
+  // gone and mounted again by the next file, and the pick it comes back
+  // with names a folder that is closed by then — not one to list, which
+  // the sandbox refuses outside an open root. Read through a ref so that
+  // closing or opening another root does not replay the pick.
   useEffect(() => {
-    if (!openedRoot) return;
+    if (!openedRoot || !rootsRef.current.some(root => root.path === openedRoot.path)) return;
     setSearchQuery('');
     reveal(openedRoot.path, openedRoot.path);
     setArrived(openedRoot);
