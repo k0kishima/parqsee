@@ -49,6 +49,16 @@ import {
 
 export type { Tab, WorkspaceRoot };
 
+/**
+ * The root the user last picked in the folder dialog. `seq` goes up on
+ * every pick, so picking the folder that is open already — which changes
+ * nothing in `roots` — is still an event the explorer can answer.
+ */
+export interface OpenedRoot {
+    path: string;
+    seq: number;
+}
+
 /** What of the last session did not come back at launch. */
 export interface RestoreNotice {
     /** The files that could not be reopened (gone, or failed to open). */
@@ -88,6 +98,13 @@ interface WorkspaceContextType {
     tabStates: WorkspaceTabs['tabStates'];
     /** The folders open in the explorer, restored from the last session. */
     roots: readonly WorkspaceRoot[];
+    /**
+     * The root the user last picked in the folder dialog, for the explorer
+     * to bring into view: a new root goes to the end of a tree that may
+     * already fill the sidebar, where nothing says the pick took. Null
+     * until the first pick; a root restored at launch is not one.
+     */
+    openedRoot: OpenedRoot | null;
     openParquetFile: (path: string) => Promise<void>;
     /**
      * Open the sample file the app ships, as a tab like any other — it
@@ -253,6 +270,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const [isPending, startTransition] = useTransition();
     const { upsertRecentFile, refreshRecentFiles } = useRecentFiles();
     const [roots, setRoots] = useState<readonly WorkspaceRoot[]>([]);
+    const [openedRoot, setOpenedRoot] = useState<OpenedRoot | null>(null);
     const { settings } = useSettings();
     // The free tier's tab limit (none once unlocked), read through a ref so
     // the stable callbacks below and the launch-time restore see the latest.
@@ -648,7 +666,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             const selected = await open({ directory: true, multiple: false });
             if (selected && typeof selected === 'string') {
                 const root = await apiAddWorkspaceRoot(selected);
-                setRoots(prev => [...prev.filter(r => r.path !== root.path), root]);
+                // A folder that is a root already stays where it is — the
+                // store keeps it there too — and only the pick is announced.
+                setRoots(prev => (prev.some(r => r.path === root.path)
+                    ? prev.map(r => (r.path === root.path ? root : r))
+                    : [...prev, root]));
+                setOpenedRoot(prev => ({ path: root.path, seq: (prev?.seq ?? 0) + 1 }));
             }
         } catch (error) {
             console.error("Failed to open folder:", error);
@@ -787,6 +810,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         isPending,
         tabStates,
         roots,
+        openedRoot,
         openParquetFile,
         openSampleFile,
         openFileDialog,

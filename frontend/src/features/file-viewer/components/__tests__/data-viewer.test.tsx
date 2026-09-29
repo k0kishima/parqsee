@@ -511,7 +511,7 @@ describe('DataViewer column profile', () => {
     const value = screen.getByPlaceholderText('viewer.filterValuePlaceholder');
     expect(value).toHaveValue('7');
     expect(value).toHaveFocus();
-    expect(value).toHaveClass('filter-arrived');
+    expect(value).toHaveClass('arrived');
     // One value leaves nothing to chart: the panel is gone and was not
     // asked for a profile under the new filter.
     expect(panel()).not.toBeInTheDocument();

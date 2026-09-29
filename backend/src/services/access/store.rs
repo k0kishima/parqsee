@@ -266,10 +266,15 @@ impl BookmarkStore {
         changed
     }
 
-    /// Add a root, replacing an entry for the same path.
+    /// Add a root, replacing an entry for the same path in its place: the
+    /// order is the explorer's, restored at launch, and a folder picked
+    /// again in the dialog would otherwise jump to the end of a tree the
+    /// user has learnt the shape of.
     pub fn add_root(&mut self, entry: RootEntry) {
-        self.roots.retain(|r| r.path != entry.path);
-        self.roots.push(entry);
+        match self.roots.iter_mut().find(|r| r.path == entry.path) {
+            Some(existing) => *existing = entry,
+            None => self.roots.push(entry),
+        }
     }
 
     pub fn remove_root(&mut self, path: &str) -> bool {
@@ -413,6 +418,26 @@ mod tests {
         assert!(!store.remove_recent(&last));
         store.clear_recent();
         assert!(store.recent.is_empty());
+    }
+
+    #[test]
+    fn a_root_added_again_keeps_its_place() {
+        let root = |path: &str, mark: u8| RootEntry {
+            path: path.into(),
+            name: path.rsplit('/').next().unwrap().into(),
+            bookmark: Some(vec![mark]),
+            added_at: i64::from(mark),
+        };
+        let mut store = BookmarkStore::default();
+        store.add_root(root("/a", 1));
+        store.add_root(root("/b", 2));
+        store.add_root(root("/c", 3));
+
+        store.add_root(root("/a", 4));
+
+        let order: Vec<&str> = store.roots.iter().map(|r| r.path.as_str()).collect();
+        assert_eq!(order, ["/a", "/b", "/c"], "the first root is still first");
+        assert_eq!(store.bookmark_for("/a"), Some(&[4u8][..]), "with the new entry");
     }
 
     #[test]
