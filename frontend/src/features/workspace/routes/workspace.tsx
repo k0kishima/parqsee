@@ -15,6 +15,7 @@ export const Workspace = () => {
         isPending,
         tabStates,
         roots,
+        openedRoot,
         openParquetFile,
         openSampleFile,
         closeTab,
@@ -40,6 +41,7 @@ export const Workspace = () => {
             <Sidebar isOpen={isSidebarOpen}>
                 <FileExplorer
                     roots={roots}
+                    openedRoot={openedRoot}
                     currentPath={currentFile}
                     onFileSelect={openParquetFile}
                     onOpenFolder={openFolderDialog}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Search, X, FolderOpen } from 'lucide-react';
 import { listDirectory, FileEntry } from '../api';
 import type { WorkspaceRoot } from '../../workspace/api';
+import type { OpenedRoot } from '../../../contexts/WorkspaceContext';
 import { ContextMenu } from '../components/context-menu';
 import { BreadcrumbNav } from '../components/breadcrumb-nav';
 import { ExplorerEntry } from '../components/explorer-entry';
@@ -14,6 +15,13 @@ import { withShortcut } from '../../../lib/shortcuts';
 interface FileExplorerProps {
   /** The folders open in the workspace, each the top of its own tree. */
   roots: readonly WorkspaceRoot[];
+  /**
+   * The root the user last picked in the folder dialog. It is expanded,
+   * brought into view and lit once, and the search box is cleared so
+   * the filter cannot hide it — whether it is new to `roots` or was open
+   * already (collapsed, or scrolled out of sight).
+   */
+  openedRoot?: OpenedRoot | null;
   currentPath?: string | null;
   onFileSelect: (path: string) => void;
   onOpenFolder: () => void;
@@ -84,6 +92,7 @@ function mergeListing(previous: FileEntry[] = [], listing: FileEntry[]): FileEnt
 
 export const FileExplorer: React.FC<FileExplorerProps> = ({
   roots,
+  openedRoot,
   currentPath,
   onFileSelect,
   onOpenFolder,
@@ -96,6 +105,9 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  // The pick whose root is still lit; cleared when its animation ends.
+  const [arrived, setArrived] = useState<OpenedRoot | null>(null);
+  const settleArrival = useCallback(() => setArrived(null), []);
   const containerRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
 
@@ -152,6 +164,16 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       }
     }
   }, [loadSubDirectory]);
+
+  // The root just picked in the dialog. `reveal` on the root itself lists
+  // it when it is not listed yet — for a new root the effect above has
+  // already started that, and the two share one listing.
+  useEffect(() => {
+    if (!openedRoot) return;
+    setSearchQuery('');
+    reveal(openedRoot.path, openedRoot.path);
+    setArrived(openedRoot);
+  }, [openedRoot, reveal]);
 
   // The root the active tab's file lies in, as a path so that opening or
   // closing some other root does not change it.
@@ -288,6 +310,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                 onEntryClick={handleFileClick}
                 onEntryContextMenu={handleContextMenu}
                 onRemoveRoot={onRemoveRoot}
+                arrivalSeq={arrived?.path === entry.path ? arrived.seq : undefined}
+                onArrivalEnd={settleArrival}
               />
             ))}
           </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FileExplorer } from '../file-explorer';
 import type { FileEntry } from '../../api';
@@ -118,6 +118,50 @@ describe('FileExplorer', () => {
       await waitFor(() => expect(screen.getByText('extra.parquet')).toBeInTheDocument());
       expect(screen.getByText('data.parquet')).toBeInTheDocument();
       expect(mockListDirectory).toHaveBeenCalledTimes(2);
+    });
+
+    it('brings the root just picked into view, lit, once it is listed, and clears the search', async () => {
+      const user = userEvent.setup();
+      const more = { path: '/more', name: 'more' };
+      listByPath({ '/test': sampleEntries, '/more': [{ path: '/more/extra.parquet', name: 'extra.parquet', is_directory: false, is_parquet: true, size: 1 }] });
+      const { rerender } = render(<FileExplorer {...defaultProps} openedRoot={null} />);
+      await waitFor(() => expect(screen.getByText('data.parquet')).toBeInTheDocument());
+      await user.type(screen.getByPlaceholderText('Filter files...'), 'zzz');
+      expect(screen.queryByText('data.parquet')).not.toBeInTheDocument();
+      vi.mocked(Element.prototype.scrollIntoView).mockClear();
+
+      rerender(<FileExplorer {...defaultProps} roots={[testRoot, more]} openedRoot={{ path: '/more', seq: 1 }} />);
+      const row = () => screen.getByText('more', { selector: 'span' }).closest('.group') as HTMLElement;
+      await waitFor(() => expect(row()).toHaveClass('arrived'));
+      expect(screen.getByText('extra.parquet')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Filter files...')).toHaveValue('');
+      expect(screen.getByText('data.parquet')).toBeInTheDocument();
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.instances[0]).toBe(row());
+      expect(screen.getByText('test', { selector: 'span' }).closest('.group')).not.toHaveClass('arrived');
+
+      fireEvent.animationEnd(row());
+      expect(row()).not.toHaveClass('arrived');
+    });
+
+    it('expands a collapsed root picked again where it is, without listing it again', async () => {
+      const user = userEvent.setup();
+      const b = { path: '/b', name: 'b' };
+      listByPath({ '/test': sampleEntries, '/b': [{ path: '/b/y.parquet', name: 'y.parquet', is_directory: false, is_parquet: true, size: 1 }] });
+      const { rerender } = render(<FileExplorer {...defaultProps} roots={[testRoot, b]} openedRoot={null} />);
+      await waitFor(() => expect(screen.getByText('data.parquet')).toBeInTheDocument());
+      await user.click(screen.getByText('test', { selector: 'span' }));
+      expect(screen.queryByText('data.parquet')).not.toBeInTheDocument();
+      vi.mocked(Element.prototype.scrollIntoView).mockClear();
+
+      rerender(<FileExplorer {...defaultProps} roots={[testRoot, b]} openedRoot={{ path: '/test', seq: 1 }} />);
+      const row = screen.getByText('test', { selector: 'span' }).closest('.group') as HTMLElement;
+      await waitFor(() => expect(row).toHaveClass('arrived'));
+      expect(screen.getByText('data.parquet')).toBeInTheDocument();
+      expect(mockListDirectory.mock.calls.filter(([path]) => path === '/test')).toHaveLength(1);
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      const names = screen.getAllByRole('button', { name: 'Remove folder from workspace' }).map(button => button.closest('.group')?.textContent);
+      expect(names).toEqual(['test', 'b']);
     });
 
     it('drops a removed root from the tree', async () => {

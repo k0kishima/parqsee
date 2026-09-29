@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, ChevronDown, Folder, FileText, File, X } from 'lucide-react';
 import { FileEntry } from '../api';
@@ -15,6 +15,18 @@ interface ExplorerEntryProps {
   onEntryContextMenu: (e: React.MouseEvent, entry: FileEntry) => void;
   /** Top-level rows are workspace roots; this closes one. */
   onRemoveRoot?: (path: string) => void;
+  /**
+   * Set on the root the user just picked in the folder dialog, a new
+   * number per pick: the row is scrolled to the top of the explorer and
+   * lit once (`.arrived`), because a pick adds it to the end of a tree
+   * that may already fill the sidebar, where nothing says it took. Both
+   * wait for the folder's listing, so that what fills the view under the
+   * row is the folder's contents and not a row at the bottom edge with
+   * them still to come.
+   */
+  arrivalSeq?: number;
+  /** The light has faded; the explorer drops `arrivalSeq`. */
+  onArrivalEnd?: () => void;
 }
 
 /**
@@ -32,18 +44,30 @@ export const ExplorerEntry: React.FC<ExplorerEntryProps> = React.memo(function E
   onEntryClick,
   onEntryContextMenu,
   onRemoveRoot,
+  arrivalSeq,
+  onArrivalEnd,
 }) {
   const { t } = useTranslation();
   const isExpanded = expandedDirs.has(entry.path);
   const isSelected = selectedFile === entry.path;
   const isDisabled = !entry.is_directory && !entry.is_parquet;
   const isRoot = level === 0 && onRemoveRoot !== undefined;
+  const rowRef = useRef<HTMLDivElement>(null);
+  // A listing that failed counts as in: the reason is drawn where the
+  // children would be, and that is what the user should be looking at.
+  const arrived = arrivalSeq !== undefined && entry.children !== undefined;
+  useEffect(() => {
+    if (arrived) rowRef.current?.scrollIntoView({ block: 'start' });
+  }, [arrived, arrivalSeq]);
 
   return (
     <div>
       <div
+        ref={rowRef}
+        onAnimationEnd={arrived ? onArrivalEnd : undefined}
         className={`
           group flex items-center px-2 py-1
+          ${arrived ? 'arrived' : ''}
           ${isDisabled
             ? 'cursor-not-allowed opacity-50'
             : 'cursor-pointer'
@@ -129,6 +153,7 @@ export const ExplorerEntry: React.FC<ExplorerEntryProps> = React.memo(function E
   if (prev.expandedDirs !== next.expandedDirs) return false;
   if (prev.onEntryClick !== next.onEntryClick || prev.onEntryContextMenu !== next.onEntryContextMenu) return false;
   if (prev.onRemoveRoot !== next.onRemoveRoot) return false;
+  if (prev.arrivalSeq !== next.arrivalSeq || prev.onArrivalEnd !== next.onArrivalEnd) return false;
   // Selection only matters to this row (and its subtree, when it has one).
   const selectionTouchesRow = (file: string | null) =>
     file !== null && (file === prev.entry.path || (prev.entry.is_directory && isWithin(prev.entry.path, file)));

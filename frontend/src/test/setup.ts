@@ -10,6 +10,10 @@ if (!('AnimationEvent' in window)) {
   Object.defineProperty(window, 'AnimationEvent', { value: class AnimationEvent extends Event {}, configurable: true, writable: true });
 }
 
+// jsdom lays nothing out and has no scrollIntoView; a test that expects a
+// scroll asserts on the spy.
+Element.prototype.scrollIntoView = vi.fn();
+
 // Mock react-i18next
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
