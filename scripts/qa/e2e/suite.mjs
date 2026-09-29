@@ -306,6 +306,16 @@ await scenario('S4-search', async ({ page }) => {
   await sb.press('Enter'); await page.waitForTimeout(200);
   const counter2 = await page.locator('text=/\\d+\\s*\\/\\s*\\d+/').first().textContent().catch(() => null);
   check('S4.nextMatch', counter2 !== counter, `${counter} -> ${counter2}`);
+  // The ‹ › buttons name their keys once there are matches, since the walk
+  // goes on from the grid after a click on a cell: the previous button
+  // carries ⇧⌘G, the next one ⌘G, and a click on the cap is a click on
+  // the button.
+  const caps = await act(page).locator('button:has(kbd)').evaluateAll(bs => bs.map(b => `${b.title}=${b.querySelector('kbd').textContent}`));
+  check('S4.keyHint', caps.join('|') === 'Previous match (⇧⌘G / ⇧↩)=⇧⌘G|Next match (⌘G / ↩)=⌘G', caps.join('|'));
+  await act(page).locator('kbd:text-is("⌘G")').click(); await page.waitForTimeout(200);
+  const counter3 = await page.locator('text=/\\d+\\s*\\/\\s*\\d+/').first().textContent().catch(() => null);
+  check('S4.keyHintClick', counter3 !== counter2, `${counter2} -> ${counter3}`);
+  await screenshot(page, { path: `${OUT}/shots/S4-keyhint.png` });
   await sb.fill('GRP'); await sb.press('Enter'); await page.waitForTimeout(200);
   const thHi = await page.evaluate(() => document.querySelectorAll('th.bg-yellow-100').length);
   check('S4.headerMatch', thHi === 1, `header matches for "GRP" (case-insensitive)=${thHi}`);
