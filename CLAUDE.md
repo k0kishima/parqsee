@@ -819,6 +819,49 @@ command's answer carries the higher `revision`, since the two can cross.
     macOS the app has Japanese at all — without it those parts stay
     English on a Japanese Mac and `navigator.language` reads `en`.
 
+## Branches and releases
+
+Trunk-based: `main` is always releasable, work happens on short-lived
+topic branches merged into it, and a release is a tag on `main`. Git Flow's
+`develop` and `release/*` branches are deliberately absent — they exist to
+support several versions at once and to stabilise a release over a long
+window, and this app ships one build at a time (the App Store has no way
+to stay on an old version), from one maintainer. A second long-lived
+branch would only be a copy of `main` to keep in step.
+
+**Versions** follow SemVer, and a release bundles several changes rather
+than shipping each one: `1.0.x` for fixes and small adjustments, `1.1.0`
+for a feature, `2.0.0` for what breaks stored data (`bookmarks.json`, the
+saved session) or changes the purchase model.
+
+**Cutting a release**, from a `main` that has passed clippy (default and
+`app-store`), `cargo test --lib`, `pnpm test` and one full `pnpm suite`:
+
+1. A topic branch `release/<version>` holding one commit, "release: <version>",
+   that changes nothing but the version — in `backend/tauri.conf.json`,
+   `backend/Cargo.toml`, `frontend/package.json` and, through `cargo
+   build`, `backend/Cargo.lock`. Those are separate copies of one number and
+   nothing keeps them equal; the store build reads its version from
+   `tauri.conf.json`. Kept apart from the features so that the history
+   shows where a release begins.
+2. Run `docs/MANUAL_QA.md` on the release `.app` when the release touched
+   anything it lists (the menu, entitlements, `services/access`, the file
+   association, capabilities, plugins or the Tauri version).
+3. Merge it into `main`, then `scripts/release/appstore.sh --upload` from
+   that commit. Tag `v<version>` only once App Store Connect has accepted
+   the build, so the tag never has to move: it says which commit produced
+   the build that is held there, and nothing else records that.
+4. A resubmission of the same version (rejected in review, or a build that
+   failed processing) is a new `--build-number`, never a new version:
+   App Store Connect refuses a second upload with the same
+   `CFBundleVersion`. A fix the resubmission needs is a commit on `main`
+   after the release commit, and the tag goes on the commit that was
+   finally accepted.
+
+A `release/<major>.<minor>.x` branch is cut from a tag only when something
+must be fixed in a version that is already in review while `main` has moved
+on. It is not kept ahead of time.
+
 ## Comments explain; external references only cite
 
 A comment must make its point without the reader opening anything else.
