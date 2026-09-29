@@ -229,13 +229,13 @@ describe('FilterBar rows', () => {
       const inputs = valueInputs();
       expect(inputs).toHaveLength(2);
       expect(inputs[0]).toHaveFocus();
-      inputs.forEach(input => expect(input).toHaveClass('filter-arrived'));
+      inputs.forEach(input => expect(input).toHaveClass('arrived'));
       // Every control of the row is lit, not only the value.
-      expect(screen.getAllByRole('combobox').filter(c => c.classList.contains('filter-arrived'))).toHaveLength(4);
+      expect(screen.getAllByRole('combobox').filter(c => c.classList.contains('arrived'))).toHaveLength(4);
 
       fireEvent.animationEnd(inputs[0]);
-      expect(inputs[0]).not.toHaveClass('filter-arrived');
-      expect(inputs[1]).toHaveClass('filter-arrived');
+      expect(inputs[0]).not.toHaveClass('arrived');
+      expect(inputs[1]).toHaveClass('arrived');
     });
 
     it('focuses the operator of a row whose operator takes no value', () => {

@@ -147,22 +147,23 @@
 }
 
 /*
- * A condition that arrived from the column profile panel — a click on a
- * bar rather than something typed — lights up once and fades, so the eye
- * finds it while the panel that was clicked may already be gone. A colour
- * fade, not motion, so it plays under prefers-reduced-motion too. The
- * class is taken off again on animationend.
+ * Something that arrived as the effect of an action taken elsewhere — a
+ * filter condition from a click on the column profile's bar, the explorer
+ * row of a folder just picked in the native dialog — lights up once and
+ * fades, so the eye finds it while what was clicked may already be gone.
+ * A colour fade, not motion, so it plays under prefers-reduced-motion too.
+ * The class is taken off again on animationend.
  */
-@keyframes filter-arrived {
-  from { background-color: var(--filter-arrived-bg); box-shadow: 0 0 0 2px var(--filter-arrived-ring); }
+@keyframes arrived {
+  from { background-color: var(--arrived-bg); box-shadow: 0 0 0 2px var(--arrived-ring); }
   to { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
 }
-.filter-arrived {
-  --filter-arrived-bg: var(--color-blue-100);
-  --filter-arrived-ring: var(--color-blue-400);
-  animation: filter-arrived 1.5s ease-out;
+.arrived {
+  --arrived-bg: var(--color-blue-100);
+  --arrived-ring: var(--color-blue-400);
+  animation: arrived 1.5s ease-out;
 }
-.dark .filter-arrived {
-  --filter-arrived-bg: var(--color-blue-900);
-  --filter-arrived-ring: var(--color-blue-500);
+.dark .arrived {
+  --arrived-bg: var(--color-blue-900);
+  --arrived-ring: var(--color-blue-500);
 }

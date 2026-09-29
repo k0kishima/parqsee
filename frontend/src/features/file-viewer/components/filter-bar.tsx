@@ -49,7 +49,7 @@ export interface FilterBarHandle {
      * previous click set instead of stacking on it. The upper-bound operators
      * < and <= also replace each other when a time bucket ends at day-end.
      *
-     * The new rows light up once (`.filter-arrived`) and the first one
+     * The new rows light up once (`.arrived`) and the first one
      * takes focus: the click happened in a panel beside the grid, and its
      * effect lands here, in the grid and in the footer at once with nothing
      * to say so — and the button that was clicked may be gone, the panel
@@ -389,7 +389,7 @@ export const FilterBar = forwardRef<FilterBarHandle, FilterBarProps>(function Fi
                         ? offered
                         : FILTER_OPERATORS.filter(op => offered.includes(op) || op === filter.operator);
                     const isLast = index === filters.length - 1;
-                    const lit = arrived.includes(filter.id) ? ' filter-arrived' : '';
+                    const lit = arrived.includes(filter.id) ? ' arrived' : '';
 
                     return (
                         <div
