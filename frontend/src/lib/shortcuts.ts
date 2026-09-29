@@ -111,6 +111,13 @@ export function shortcutKeys(id: ShortcutId): string {
     return shortcut.keys.join(' / ');
 }
 
+/** The shortcut's first key — the one to show where there is room for one. */
+export function primaryKey(id: ShortcutId): string {
+    const shortcut = byId.get(id);
+    if (!shortcut) throw new Error(`unknown shortcut: ${id}`);
+    return shortcut.keys[0];
+}
+
 /** `label (keys)`, for a tooltip. */
 export const withShortcut = (label: string, id: ShortcutId): string => `${label} (${shortcutKeys(id)})`;
 

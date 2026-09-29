@@ -137,7 +137,10 @@ Each folder under `frontend/src/features/` owns its own `components/`,
   tree that may already fill the sidebar, where nothing else says the pick took. A folder that
   is a root already keeps its place — on both sides, the store's order is the tree's — and is
   revealed the same way
-- `file-viewer` — data table (column-virtualized), pagination, search bar,
+- `file-viewer` — data table (column-virtualized), pagination, the search
+  bar (its ‹ › buttons carry ⇧⌘G / ⌘G as keycaps once there are matches:
+  the search outlives the box's focus, so a click on a cell leaves the walk
+  to those keys, and the bar is where the eye looks for the next step),
   the filter bar (on screen from the moment a file opens; a row starts with
   no column picked — a dimmed placeholder, not the file's first column, so
   an untouched bar states no condition and a value alone applies nothing —

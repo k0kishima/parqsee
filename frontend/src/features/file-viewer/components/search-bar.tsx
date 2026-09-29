@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { withShortcut } from "../../../lib/shortcuts";
+import { primaryKey, withShortcut } from "../../../lib/shortcuts";
+import { Keycap } from "../../../components/keycap";
 
 interface SearchBarProps {
   isOpen: boolean;
@@ -135,6 +136,11 @@ export function SearchBar({
         )}
       </div>
 
+      {/* Each button carries its key: the search outlives the box's focus —
+          a click on a cell leaves the bar up with the count, and ⌘G / ⇧⌘G
+          walk on from the grid — but nothing on screen said so before, and a
+          tooltip only answers a hover. The key is drawn where the user is
+          looking for the next step, and only once there is one to take. */}
       {searchTerm && totalMatches > 0 && (
         <div className="flex items-center space-x-2 text-sm text-slate-600 dark:text-gray-300">
           <span className="whitespace-nowrap">
@@ -144,7 +150,7 @@ export function SearchBar({
             <button
               onClick={onPrevious}
               disabled={totalMatches === 0}
-              className="p-1 hover:bg-slate-100 dark:hover:bg-gray-700 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1 p-1 hover:bg-slate-100 dark:hover:bg-gray-700 rounded disabled:opacity-50 disabled:cursor-not-allowed"
               title={withShortcut(t('viewer.previousMatch'), 'find-previous')}
             >
               <svg
@@ -160,11 +166,12 @@ export function SearchBar({
                   d="M15 19l-7-7 7-7"
                 />
               </svg>
+              <Keycap keys={primaryKey('find-previous')} />
             </button>
             <button
               onClick={onNext}
               disabled={totalMatches === 0}
-              className="p-1 hover:bg-slate-100 dark:hover:bg-gray-700 rounded disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1 p-1 hover:bg-slate-100 dark:hover:bg-gray-700 rounded disabled:opacity-50 disabled:cursor-not-allowed"
               title={withShortcut(t('viewer.nextMatch'), 'find-next')}
             >
               <svg
@@ -180,6 +187,7 @@ export function SearchBar({
                   d="M9 5l7 7-7 7"
                 />
               </svg>
+              <Keycap keys={primaryKey('find-next')} />
             </button>
           </div>
         </div>
