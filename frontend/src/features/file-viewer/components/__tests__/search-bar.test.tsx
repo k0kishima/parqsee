@@ -47,6 +47,21 @@ describe('SearchBar', () => {
     expect(handlers.onSearchSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('names the keys on the ‹ › buttons once there are matches, and not before', async () => {
+    const { handlers, input, applied } = renderBar();
+    const user = userEvent.setup();
+    expect(screen.queryByText('⌘G')).not.toBeInTheDocument();
+
+    await user.type(input(), 'foo');
+    await user.keyboard('{Enter}');
+    applied('foo');
+
+    expect(screen.getByTitle('viewer.previousMatch (⇧⌘G / ⇧↩)')).toContainElement(screen.getByText('⇧⌘G'));
+    expect(screen.getByTitle('viewer.nextMatch (⌘G / ↩)')).toContainElement(screen.getByText('⌘G'));
+    await user.click(screen.getByText('⌘G'));
+    expect(handlers.onNext).toHaveBeenCalledTimes(1);
+  });
+
   it('searches again when the term itself changed', async () => {
     const { handlers, input, applied } = renderBar();
     const user = userEvent.setup();

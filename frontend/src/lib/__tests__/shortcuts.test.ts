@@ -5,6 +5,7 @@ import {
   SHORTCUTS,
   SHORTCUT_SECTIONS,
   shortcutKeys,
+  primaryKey,
   withShortcut,
   matchShortcut,
   matchGoToTab,
@@ -39,6 +40,8 @@ describe('the shortcut table', () => {
     expect(shortcutKeys('open-folder')).toBe('⇧⌘O');
     expect(shortcutKeys('next-tab')).toBe('⇧⌘] / ⌥⌘→');
     expect(withShortcut('Open File', 'open-file')).toBe('Open File (⌘O)');
+    expect(primaryKey('find-next')).toBe('⌘G');
+    expect(primaryKey('next-tab')).toBe('⇧⌘]');
   });
 });
 

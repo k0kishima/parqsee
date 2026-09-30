@@ -1,19 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { Modal, ModalHeader } from '../../../components/modal';
+import { Keycap } from '../../../components/keycap';
 import { SHORTCUTS, SHORTCUT_SECTIONS, shortcutKeys } from '../../../lib/shortcuts';
 
 interface ShortcutSheetProps {
   isOpen: boolean;
   onClose: () => void;
-}
-
-/** One key or key combination, drawn as a keycap. */
-function Keycap({ keys }: { keys: string }) {
-  return (
-    <kbd className="inline-block min-w-[1.75rem] px-1.5 py-0.5 rounded border border-primary bg-secondary text-center text-xs font-sans text-secondary">
-      {keys}
-    </kbd>
-  );
 }
 
 /**
