@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSettings } from '../../../contexts/SettingsContext';
 import { ROW_DENSITIES, TYPE_DISPLAYS } from '../../../lib/settings-storage';
 import { useEscapeLayer } from '../../../hooks/useEscapeLayer';
+import { useOutsideMouseDown } from '../../../hooks/useOutsideMouseDown';
 
 interface ChoiceProps<T extends string> {
   label: string;
@@ -61,14 +62,7 @@ export function ViewOptions({ buttonClassName }: ViewOptionsProps) {
   // Close on a click anywhere else, and on Escape.
   const close = useCallback(() => setOpen(false), []);
   useEscapeLayer(close, open);
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [open, close]);
+  useOutsideMouseDown(() => rootRef.current, close, open);
 
   return (
     <div ref={rootRef} className="relative">

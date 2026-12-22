@@ -1,9 +1,10 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy, FolderOpen, ExternalLink } from 'lucide-react';
 import { copyPath, revealInFinder } from '../../../lib/reveal';
 import { FileEntry } from '../api';
 import { useEscapeLayer } from '../../../hooks/useEscapeLayer';
+import { useOutsideMouseDown } from '../../../hooks/useOutsideMouseDown';
 
 interface ContextMenuProps {
   x: number;
@@ -17,16 +18,7 @@ export function ContextMenu({ x, y, entry, onClose, onFileSelect }: ContextMenuP
   const menuRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
 
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [onClose]);
-
+  useOutsideMouseDown(() => menuRef.current, onClose);
   useEscapeLayer(onClose);
 
   const handleCopyPath = useCallback(async () => {
