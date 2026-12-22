@@ -569,6 +569,13 @@ mod tests {
         test_support::temp_path("export", name)
     }
 
+    /// An exported CSV as text, without the byte-order mark every CSV export
+    /// starts with (for Excel) — which no assertion on the rows is about.
+    fn csv_text(path: &Path) -> String {
+        let text = std::fs::read_to_string(path).unwrap();
+        text.trim_start_matches('\u{feff}').to_string()
+    }
+
     #[test]
     fn staging_names_leave_room_for_suffixes_even_for_long_unicode_names() {
         for name in [format!("{}.csv", "x".repeat(240)), format!("{}.json", "表".repeat(80))] {
@@ -823,8 +830,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 2);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let text = text.trim_start_matches('\u{feff}');
+        let text = csv_text(&out);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "id,name,score");
         assert_eq!(lines[1], "2,,1.5");
@@ -901,8 +907,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 3);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "id,name,score");
         assert_eq!(lines.len(), 4);
 
@@ -911,8 +917,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 1);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         // The second row of the filtered result, not of the file.
         assert_eq!(lines[1], "3,\"c, d\",2.5");
     }
@@ -937,8 +943,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 4);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines, ["id,name,score", "2,,1.5", "4,e,3.5", "3,\"c, d\",2.5", "1,a,0.5"]);
 
         // The second and third rows of the sorted result, with a filter on top.
@@ -947,8 +953,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 2);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines, ["id,name,score", "4,e,3.5", "3,\"c, d\",2.5"]);
 
         // A sort by a column the file does not have is refused before any
@@ -975,8 +981,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 0);
-        let text = std::fs::read_to_string(&out).unwrap();
-        assert_eq!(text.trim_start_matches('\u{feff}'), "id,name,score\n");
+        assert_eq!(csv_text(&out), "id,name,score\n");
 
         // The unfiltered path reads its schema from the file rather than
         // from a batch, so a range past the last row says the same.
@@ -985,8 +990,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 0);
-        let text = std::fs::read_to_string(&out).unwrap();
-        assert_eq!(text.trim_start_matches('\u{feff}'), "id,name,score\n");
+        assert_eq!(csv_text(&out), "id,name,score\n");
 
         // And the sorted path, which was the one that already did.
         let out = temp_path("no_rows_sorted.csv");
@@ -995,8 +999,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 0);
-        let text = std::fs::read_to_string(&out).unwrap();
-        assert_eq!(text.trim_start_matches('\u{feff}'), "id,name,score\n");
+        assert_eq!(csv_text(&out), "id,name,score\n");
 
         // JSON has no header to write; an empty array is the whole answer.
         let out = temp_path("no_rows.json");
@@ -1062,8 +1065,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 1);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "tags");
         assert_eq!(lines[1], r#""[""a"",""b""]""#);
     }
@@ -1297,8 +1300,7 @@ mod tests {
             .unwrap();
         assert_eq!(n, 2);
 
-        let text = std::fs::read_to_string(&out).unwrap();
-        let text = text.trim_start_matches('\u{feff}');
+        let text = csv_text(&out);
         let lines: Vec<&str> = text.lines().collect();
         // No value below holds a comma, so the cells split cleanly.
         let header: Vec<&str> = lines[0].split(',').collect();
