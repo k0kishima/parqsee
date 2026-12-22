@@ -13,7 +13,7 @@ use crate::models::SortSpec;
 use crate::services::parquet::{
     build_page_query, build_sorted_query, date64_as_date32, is_memory_exhausted,
     json_unsafe_to_strings, nested_to_json_strings, sort_order, SortOrder,
-    plan_query_checked, range_reader, sorted_page_batches, where_clause, ParquetCache, ResultCachePolicy,
+    plan_query_checked, range_reader, sorted_page_batches, sql_error, where_clause, ParquetCache, ResultCachePolicy,
 };
 
 /// Rows are decoded and written one batch at a time, so exports run in
@@ -495,7 +495,7 @@ async fn export_query(
     let df = ctx
         .execute_logical_plan(plan)
             .await
-        .map_err(|e| format!("SQL execution failed: {}", e))?;
+        .map_err(sql_error)?;
 
     let mut stream = df
         .execute_stream()
