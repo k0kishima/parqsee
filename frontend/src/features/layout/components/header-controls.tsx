@@ -45,7 +45,11 @@ export const SidebarToggle = ({ isOpen, onToggle }: SidebarToggleProps) => {
     );
 };
 
-interface HeaderActionsProps {
+/**
+ * What the top row's actions call. The header and the tab bar take the same
+ * four and hand them on, so both extend this rather than list them again.
+ */
+export interface HeaderActionsProps {
     onOpenFile: () => void;
     onOpenFolder: () => void;
     /** Open a file picked in the Recent Files panel. */

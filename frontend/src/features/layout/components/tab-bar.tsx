@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { X, FileText } from 'lucide-react';
 import type { Tab } from '../../../contexts/WorkspaceContext';
 import { otherTabIds, tabIdsAfter } from '../../../contexts/workspace-tabs';
-import { SidebarToggle, HeaderActions, TOP_ROW_HEIGHT } from './header-controls';
+import { SidebarToggle, HeaderActions, TOP_ROW_HEIGHT, type HeaderActionsProps } from './header-controls';
 import { TabContextMenu } from './tab-context-menu';
 import { withShortcut } from '../../../lib/shortcuts';
 
-interface TabBarProps {
+interface TabBarProps extends HeaderActionsProps {
   tabs: readonly Tab[];
   activeTabId: string | null;
   onTabSelect: (tabId: string) => void;
@@ -24,10 +24,6 @@ interface TabBarProps {
    */
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
-  onOpenFile: () => void;
-  onOpenFolder: () => void;
-  onOpenRecentFile: (path: string) => void;
-  onOpenSettings: () => void;
 }
 
 const TabBarComponent: React.FC<TabBarProps> = ({ tabs, activeTabId, onTabSelect, onTabClose, onTabsClose, onReopenClosedTab, canReopenClosedTab, isSidebarOpen, onToggleSidebar, onOpenFile, onOpenFolder, onOpenRecentFile, onOpenSettings }) => {

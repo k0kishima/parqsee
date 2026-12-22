@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { SidebarToggle, HeaderActions, TOP_ROW_HEIGHT } from './header-controls';
+import { SidebarToggle, HeaderActions, TOP_ROW_HEIGHT, type HeaderActionsProps } from './header-controls';
 
-interface AppHeaderProps {
+interface AppHeaderProps extends HeaderActionsProps {
     isSidebarOpen: boolean;
     /**
      * Absent on the Welcome screen, where there is no explorer to show yet:
@@ -10,10 +10,6 @@ interface AppHeaderProps {
      * workspace.
      */
     onToggleSidebar?: () => void;
-    onOpenFile: () => void;
-    onOpenFolder: () => void;
-    onOpenRecentFile: (path: string) => void;
-    onOpenSettings: () => void;
 }
 
 /**
