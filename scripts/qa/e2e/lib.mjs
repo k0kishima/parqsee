@@ -377,6 +377,11 @@ export async function applyFilter(page, column, value) {
   await form.locator('button[type=submit]').click();
 }
 
+/** Until the tab showing the file `name` is the one on screen: its heading is there and visible. */
+export async function waitTab(page, name) {
+  await page.waitForFunction((n) => [...document.querySelectorAll('h1')].some(h => h.textContent === n && h.offsetParent !== null), name, { timeout: 15000 });
+}
+
 export async function waitGrid(page, timeout = 15000) {
   await page.waitForFunction(() => !document.querySelector('.animate-spin'), null, { timeout });
   await page.waitForTimeout(50);
