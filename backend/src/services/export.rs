@@ -220,13 +220,7 @@ async fn export_data_with(
             let staging = staging_path.clone();
             tokio::task::spawn_blocking(move || {
                 let schema = batches.first().map(|batch| batch.schema());
-                let mut writer = RowWriter::create(format, &staging)?;
-                let mut rows = 0;
-                for batch in batches {
-                    rows += writer.write(&batch)?;
-                }
-                writer.finish(schema)?;
-                Ok(rows)
+                write_rows(format, &staging, schema, batches.into_iter().map(Ok))
             }).await.map_err(|e| format!("Export task failed: {}", e))?
         }
         (None, None) => {
@@ -459,13 +453,27 @@ fn export_range(
 ) -> Result<usize, String> {
     let reader = range_reader(source_path, offset, limit, EXPORT_BATCH_SIZE)?;
     let schema = reader.schema();
+    write_rows(format, staging_path, Some(schema), reader.map(|batch| batch.map_err(|e| e.to_string())))
+}
 
+/// Write `batches` to the staging file in `format` and say how many rows
+/// went out. Every export ends here, whichever way its rows were read — a
+/// page already in memory, the parquet reader, a query's stream — so the
+/// three cannot come to differ in how a file is started and finished.
+/// `schema` is what an export with no rows still has to write (a CSV's
+/// header); a batch that failed to arrive ends the export with its error.
+fn write_rows(
+    format: ExportFormat,
+    staging_path: &str,
+    schema: Option<SchemaRef>,
+    batches: impl IntoIterator<Item = Result<RecordBatch, String>>,
+) -> Result<usize, String> {
     let mut writer = RowWriter::create(format, staging_path)?;
     let mut rows_written = 0usize;
-    for batch in reader {
-        rows_written += writer.write(&batch.map_err(|e| e.to_string())?)?;
+    for batch in batches {
+        rows_written += writer.write(&batch?)?;
     }
-    writer.finish(Some(schema))?;
+    writer.finish(schema)?;
     Ok(rows_written)
 }
 
@@ -510,14 +518,8 @@ async fn export_query(
     let staging = staging_path.to_string();
     let schema = stream.schema();
     let (tx, rx) = std::sync::mpsc::sync_channel::<RecordBatch>(4);
-    let writer_task = tokio::task::spawn_blocking(move || -> Result<usize, String> {
-        let mut writer = RowWriter::create(format, &staging)?;
-        let mut rows_written = 0usize;
-        for batch in rx {
-            rows_written += writer.write(&batch)?;
-        }
-        writer.finish(Some(schema))?;
-        Ok(rows_written)
+    let writer_task = tokio::task::spawn_blocking(move || {
+        write_rows(format, &staging, Some(schema), rx.into_iter().map(Ok))
     });
 
     let mut stream_error: Option<String> = None;
