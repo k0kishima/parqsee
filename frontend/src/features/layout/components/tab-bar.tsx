@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, FileText } from 'lucide-react';
 import type { Tab } from '../../../contexts/WorkspaceContext';
+import { otherTabIds, tabIdsAfter } from '../../../contexts/workspace-tabs';
 import { SidebarToggle, HeaderActions, TOP_ROW_HEIGHT } from './header-controls';
 import { TabContextMenu } from './tab-context-menu';
 import { withShortcut } from '../../../lib/shortcuts';
@@ -116,8 +117,8 @@ const TabBarComponent: React.FC<TabBarProps> = ({ tabs, activeTabId, onTabSelect
           canCloseToRight={menuIndex < tabs.length - 1}
           canReopenClosed={canReopenClosedTab}
           onCloseTab={() => onTabClose(menu.tabId)}
-          onCloseOthers={() => onTabsClose(tabs.filter(tab => tab.id !== menu.tabId).map(tab => tab.id))}
-          onCloseToRight={() => onTabsClose(tabs.slice(menuIndex + 1).map(tab => tab.id))}
+          onCloseOthers={() => onTabsClose(otherTabIds(tabs, menu.tabId))}
+          onCloseToRight={() => onTabsClose(tabIdsAfter(tabs, menu.tabId))}
           onReopenClosed={onReopenClosedTab}
           onDismiss={dismissMenu}
         />
