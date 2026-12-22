@@ -200,6 +200,23 @@ impl FileAccess {
         Self::load(Box::new(NoopBookmarks), None)
     }
 
+    /// A bookmark for `path`, or none when the platform will not make one —
+    /// which is logged and otherwise let pass. Recording a recent file, a
+    /// tab or the last export folder must not fail for want of a bookmark:
+    /// the bare path is kept, and it still works wherever the path alone is
+    /// enough (outside the sandbox, or for the rest of this session).
+    /// Opening a workspace root (`add_root`) is the one caller that reports
+    /// the failure instead.
+    fn bookmark_or_bare(&self, path: &Path, what: &str) -> Option<Vec<u8>> {
+        match self.provider.create(path) {
+            Ok(bookmark) => bookmark,
+            Err(e) => {
+                eprintln!("could not create a bookmark for {what} {}: {e}", path.display());
+                None
+            }
+        }
+    }
+
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, State>, String> {
         self.state.lock().map_err(|e| e.to_string())
     }
@@ -357,13 +374,7 @@ impl FileAccess {
         let size = std::fs::metadata(path)
             .map_err(|e| format!("could not read {path}: {e}"))?
             .len();
-        let bookmark = match self.provider.create(Path::new(path)) {
-            Ok(bookmark) => bookmark,
-            Err(e) => {
-                eprintln!("could not create a bookmark for {path}: {e}");
-                None
-            }
-        };
+        let bookmark = self.bookmark_or_bare(Path::new(path), "the file");
         let entry = RecentEntry {
             path: path.to_string(),
             name: display_name(path),
@@ -541,13 +552,7 @@ impl FileAccess {
         else {
             return;
         };
-        let bookmark = match self.provider.create(dir) {
-            Ok(bookmark) => bookmark,
-            Err(e) => {
-                eprintln!("no bookmark for the export folder {}: {e}", dir.display());
-                None
-            }
-        };
+        let bookmark = self.bookmark_or_bare(dir, "the export folder");
         if let Ok(mut state) = self.lock() {
             state.store.last_export = Some(ExportDirEntry {
                 path: dir.to_string_lossy().into_owned(),
@@ -609,13 +614,7 @@ impl FileAccess {
             .map(|(path, tab_state)| {
                 let bookmark = match state.store.bookmark_for(&path) {
                     Some(bytes) => Some(bytes.to_vec()),
-                    None => match self.provider.create(Path::new(&path)) {
-                        Ok(bookmark) => bookmark,
-                        Err(e) => {
-                            eprintln!("could not create a bookmark for the tab {path}: {e}");
-                            None
-                        }
-                    },
+                    None => self.bookmark_or_bare(Path::new(&path), "the tab"),
                 };
                 SessionTabEntry {
                     name: display_name(&path),
