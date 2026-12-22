@@ -60,7 +60,7 @@ use datafusion::prelude::SessionContext;
 use crate::models::{ColumnCounts, ColumnKind, HistogramBucket, ProfileChart, ValueCount};
 use crate::services::parquet::{
     batches_to_rows, execute_sql_with_cache, is_memory_exhausted, quote_identifier, where_clause,
-    ParquetCache,
+    ParquetCache, MAX_SAFE_INTEGER,
 };
 
 /// What a profile aggregates over. Both answer SQL against a table called
@@ -510,7 +510,7 @@ async fn histogram(
     // A finite input can still overflow subtraction, or lose all low bits
     // when an integer becomes a double. In either case top values preserve
     // the original literals and remain useful for drilling down.
-    let safe_integer = 9_007_199_254_740_991.0;
+    let safe_integer = MAX_SAFE_INTEGER as f64;
     if !range.is_finite()
         || (matches!(kind, ColumnKind::Integer | ColumnKind::Decimal)
             && (min.abs() > safe_integer || max.abs() > safe_integer))

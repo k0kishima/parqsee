@@ -1216,7 +1216,7 @@ pub fn batches_to_rows(batches: &[RecordBatch]) -> Result<Vec<Value>, String> {
 }
 
 /// The largest integer a JS number represents exactly.
-const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+pub(crate) const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 fn is_float(data_type: &DataType) -> bool {
     matches!(
