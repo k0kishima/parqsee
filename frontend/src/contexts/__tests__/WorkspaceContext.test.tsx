@@ -96,6 +96,19 @@ const sessionTab = (path: string, state: Partial<SessionTab['state']> = {}, avai
 const noSavedSession = () =>
   vi.mocked(listSessionTabs).mockReset().mockResolvedValue({ tabs: [], active: null });
 
+/**
+ * Leave the next open pending until the returned function is called: the
+ * window in which a tab closes, the limit changes or another file arrives
+ * while this one is still on its way.
+ */
+function holdNextOpen(): () => void {
+  let finish!: () => void;
+  vi.mocked(openParquetFile).mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ num_rows: 1, num_columns: 1, columns: [] } as never);
+  }));
+  return () => finish();
+}
+
 /** Under fake timers: let the restore's awaits settle and the save delay elapse. */
 async function settle() {
   await act(async () => {
@@ -842,10 +855,7 @@ describe('WorkspaceProvider on the free tier', () => {
 
   it('counts a tab closed while another file opens as room for one more', async () => {
     const result = await openTabs('/data/a.parquet', '/data/b.parquet');
-    let finishC!: () => void;
-    vi.mocked(openParquetFile).mockImplementationOnce(() => new Promise(resolve => {
-      finishC = () => resolve({ num_rows: 1, num_columns: 1, columns: [] } as never);
-    }));
+    const finishC = holdNextOpen();
     let cOpened!: Promise<void>;
     await act(async () => {
       cOpened = result.current.openParquetFile('/data/c.parquet');
@@ -871,10 +881,7 @@ describe('WorkspaceProvider on the free tier', () => {
     const { result, rerender } = renderWorkspace();
     await act(() => result.current.openParquetFile('/data/a.parquet'));
     await act(() => result.current.openParquetFile('/data/b.parquet'));
-    let finishC!: () => void;
-    vi.mocked(openParquetFile).mockImplementationOnce(() => new Promise(resolve => {
-      finishC = () => resolve({ num_rows: 1, num_columns: 1, columns: [] } as never);
-    }));
+    const finishC = holdNextOpen();
     let cOpened!: Promise<void>;
     await act(async () => {
       cOpened = result.current.openParquetFile('/data/c.parquet');
@@ -899,10 +906,7 @@ describe('WorkspaceProvider on the free tier', () => {
     license.tabLimit = null;
     const { result, rerender } = renderWorkspace();
     for (const n of ['a', 'b', 'c']) await act(() => result.current.openParquetFile(`/data/${n}.parquet`));
-    let finishD!: () => void;
-    vi.mocked(openParquetFile).mockImplementationOnce(() => new Promise(resolve => {
-      finishD = () => resolve({ num_rows: 1, num_columns: 1, columns: [] } as never);
-    }));
+    const finishD = holdNextOpen();
     let dOpened!: Promise<void>;
     await act(async () => {
       dOpened = result.current.openParquetFile('/data/d.parquet');

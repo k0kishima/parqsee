@@ -2,7 +2,7 @@ import type { ScatterGeometry } from '../../lib/chart-geometry';
 import type { PlottedPoint } from '../../lib/chart-geometry';
 import { assertNever } from '../../../../lib/exhaustive';
 import { seriesColor, seriesSymbol, type SeriesSymbol } from '../chart-style';
-import { CartesianAxisLabels, CartesianGrid, type MarkRef } from './chart-chrome';
+import { CartesianAxisLabels, CartesianGrid, PlotSvg, type MarkRef } from './chart-chrome';
 
 interface ScatterChartProps {
   geometry: ScatterGeometry;
@@ -27,15 +27,7 @@ const HALF = 3;
  */
 export function ScatterChart({ geometry, height, selected }: ScatterChartProps) {
   return (
-    <svg
-      data-chart-kind="scatter"
-      width={geometry.contentWidth}
-      height={height}
-      viewBox={`0 0 ${geometry.contentWidth} ${height}`}
-      className="block shrink-0 select-none"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <PlotSvg kind="scatter" width={geometry.contentWidth} height={height}>
       <CartesianGrid axes={geometry} />
       <g fillOpacity={0.65} strokeWidth={1}>
         {geometry.marks.map(mark => symbolOf(
@@ -45,7 +37,7 @@ export function ScatterChart({ geometry, height, selected }: ScatterChartProps) 
         ))}
       </g>
       <CartesianAxisLabels axes={geometry} />
-    </svg>
+    </PlotSvg>
   );
 }
 

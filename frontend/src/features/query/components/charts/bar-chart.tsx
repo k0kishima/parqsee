@@ -2,7 +2,7 @@ import type { BarGeometry } from '../../lib/chart-geometry';
 import { labelStride, PLOT_MARGIN } from '../../lib/chart-geometry';
 import type { ChartModel } from '../../lib/chart-types';
 import { seriesColor } from '../chart-style';
-import type { MarkRef } from './chart-chrome';
+import { PlotSvg, type MarkRef } from './chart-chrome';
 
 interface BarChartProps {
   model: ChartModel;
@@ -30,15 +30,7 @@ export function BarChart({ model, geometry, height, selected, labelOf }: BarChar
   const stride = labelStride(pitch);
   const columnIndexOf = (ordinal: number) => model.series[ordinal].columnIndex;
   return (
-    <svg
-      data-chart-kind="bar"
-      width={geometry.contentWidth}
-      height={height}
-      viewBox={`0 0 ${geometry.contentWidth} ${height}`}
-      className="block shrink-0 select-none"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <PlotSvg kind="bar" width={geometry.contentWidth} height={height}>
       <g aria-hidden="true">
         {geometry.yTicks.map(tick => (
           <line key={tick.value} x1={0} x2={geometry.contentWidth} y1={tick.position} y2={tick.position} stroke="var(--chart-grid)" strokeWidth={1} />
@@ -79,6 +71,6 @@ export function BarChart({ model, geometry, height, selected, labelOf }: BarChar
           ) : null
         ))}
       </g>
-    </svg>
+    </PlotSvg>
   );
 }

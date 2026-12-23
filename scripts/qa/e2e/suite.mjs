@@ -3,7 +3,7 @@ import path from 'node:path';
 import { setTimeout as pollDelay } from 'node:timers/promises';
 // Regression suite: every scenario drives the UI against the real backend.
 // Run with `pnpm suite` (see README.md); ONLY=S3 runs one scenario prefix.
-import { dropFile, finderOpen, release, openFolder, applyFilter, waitGrid, gridRows, headerCols, text, report, check, setStore, pushIapStatus, FREE_STORE, activePanel, ACTIVE_PANEL, profilePanel, FIX, OUT, ROOT } from './lib.mjs';
+import { dropFile, finderOpen, release, openFolder, applyFilter, waitGrid, waitTab, shotSettings, SAMPLE, gridRows, headerCols, text, report, check, setStore, pushIapStatus, FREE_STORE, activePanel, ACTIVE_PANEL, profilePanel, FIX, OUT } from './lib.mjs';
 import { scenario, expectConsoleError, finishSuite, screenshot } from './runner.mjs';
 
 const base = (p) => p.split('/').pop();
@@ -11,7 +11,7 @@ const base = (p) => p.split('/').pop();
 async function openFile(page, path, { expectTab = true } = {}) {
   await dropFile(page, path);
   if (!expectTab) { await page.waitForTimeout(300); return; }
-  await page.waitForFunction((n) => [...document.querySelectorAll('h1')].some(h => h.textContent === n && h.offsetParent !== null), base(path), { timeout: 15000 });
+  await waitTab(page, base(path));
   await waitGrid(page);
 }
 const act = activePanel;
@@ -20,6 +20,18 @@ const summary = (page) => act(page).locator('text=/^[\\d,]+ rows × \\d+ columns
 const dataError = (page) => act(page).locator('text=The condition could not be run').isVisible().catch(() => false);
 const activeTabName = (page) => act(page).locator('h1').first().textContent().catch(() => null);
 const tabNames = (page) => page.evaluate(() => [...document.querySelectorAll('[title^="Close tab"]')].map(b => b.parentElement?.querySelector('span')?.textContent));
+// Until `count` tabs are open. It rejects when they never are; a scenario
+// whose next check reports the tabs it found swallows that and lets the
+// check say what was there instead.
+const waitTabs = (page, count) => page.waitForFunction((n) => document.querySelectorAll('[title^="Close tab"]').length === n, count, { timeout: 15000 });
+// A data directory of the scenario's own, emptied of what the last run left:
+// `launch` only clears the directory it picks itself, and a scenario names
+// one when a later scenario relaunches over the same store.
+const freshDataDir = (name) => {
+  const dir = path.join(OUT, 'data', name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  return dir;
+};
 const visibleGrid = async (page) => page.evaluate(() => {
   const tables = [...document.querySelectorAll('table')].filter(t => t.offsetParent !== null);
   const tb = tables[0]?.querySelector('tbody');
@@ -428,8 +440,7 @@ await scenario('S5-sql', async ({ page, bridge }) => {
 // ---------------------------------------------------------------- S6 export
 // The store is shared with S6-restore, which checks that the last export
 // folder survives a relaunch.
-const S6_DATA = path.join(OUT, 'data', 's6');
-fs.rmSync(S6_DATA, { recursive: true, force: true });
+const S6_DATA = freshDataDir('s6');
 const S6_OUT = `${OUT}/e2e_exports`;
 await scenario('S6-export', async ({ page, bridge }) => {
   const mr = `${FIX}/multi_rowgroup.parquet`;
@@ -637,8 +648,7 @@ await scenario('S7-tabs', async ({ page, bridge }) => {
 // in flight — a double-click in Finder on a cold start is the real case —
 // is newer than the answer, so the answer must not put the list back to
 // what it was without it.
-const S7B_DATA = path.join(OUT, 'data', 's7b');
-fs.rmSync(S7B_DATA, { recursive: true, force: true });
+const S7B_DATA = freshDataDir('s7b');
 
 await scenario('S7b-recent-seed', async ({ page }) => {
   await openFile(page, `${FIX}/one_row.parquet`);
@@ -733,8 +743,7 @@ await scenario('S8-settings', async ({ page, bridge }) => {
 
 // Invalid settings must recover when a real saved tab renders, not only on
 // the Welcome screen. Each restore launches a fresh browser and bridge.
-const SETTINGS_DATA = path.join(OUT, 'data', 's8-settings');
-fs.rmSync(SETTINGS_DATA, { recursive: true, force: true });
+const SETTINGS_DATA = freshDataDir('s8-settings');
 await scenario('S8-settings-seed', async ({ page }) => {
   await openFile(page, `${FIX}/one_row.parquet`);
   const deadline = Date.now() + 5000;
@@ -765,8 +774,7 @@ for (const [index, rowDensity, rowsPerPage] of [[0, null, 0], [1, 'dense', -1], 
 }
 
 // A corrupt store on disk must not keep the app from starting.
-const CORRUPT_DATA = path.join(OUT, 'data', 's8-corrupt');
-fs.rmSync(CORRUPT_DATA, { recursive: true, force: true }); fs.mkdirSync(CORRUPT_DATA, { recursive: true });
+const CORRUPT_DATA = freshDataDir('s8-corrupt'); fs.mkdirSync(CORRUPT_DATA, { recursive: true });
 fs.writeFileSync(path.join(CORRUPT_DATA, 'bookmarks.json'), '{not json');
 await scenario('S8-corrupt-store', async ({ page, bridge }) => {
   check('S8.corruptStore', await page.locator('text=Drop your Parquet file here').isVisible() && (await bridge.call('list_workspace_roots')).length === 0, `errors=${JSON.stringify(page.__errors.slice(0, 2)).slice(0, 200)}`);
@@ -777,8 +785,7 @@ await scenario('S8-corrupt-store', async ({ page, bridge }) => {
 // ---------------------------------------------------------------- S9 file explorer
 // The explorer browses workspace roots the user opens (Open Folder); both
 // scenarios share a store directory so the second one acts out a relaunch.
-const S9_DATA = path.join(OUT, 'data', 's9');
-fs.rmSync(S9_DATA, { recursive: true, force: true });
+const S9_DATA = freshDataDir('s9');
 /** Close the workspace root at `dir` from its row's hover button. */
 async function removeRoot(page, dir) {
   const row = page.locator(`.py-1 .group[title="${dir}"]`).first();
@@ -902,7 +909,7 @@ await scenario('S9-restore', async ({ page, bridge }) => {
   check('S9r.rootRestored', roots.length === 1 && roots[0].path === FIX, JSON.stringify(roots));
   const rootRow = page.locator(`.py-1 .group[title="${FIX}"]`);
   await rootRow.waitFor({ timeout: 5000 }).catch(() => {});
-  await page.waitForFunction(() => document.querySelectorAll('[title^="Close tab"]').length === 2, null, { timeout: 15000 }).catch(() => {});
+  await waitTabs(page, 2).catch(() => {});
   check('S9r.workspaceOnLaunch', await rootRow.isVisible() && (await tabNames(page)).join(',') === 'UPPER.PARQUET,dict.parquet', `the tree is back, and so are the tabs: ${await tabNames(page)}`);
   await page.waitForTimeout(400);
   check('S9r.treeLoaded', (await page.evaluate(() => [...document.querySelectorAll('.overflow-y-auto .py-1 .group')].length)) > 10, 'root expanded and listed');
@@ -949,8 +956,7 @@ await scenario('S10-external-change', async ({ page }) => {
 // Three tabs — one on its second page, one in the query view — with the
 // middle one active; the relaunch below shares the store. The middle file
 // is a copy that is deleted between the launches.
-const S11_DATA = path.join(OUT, 'data', 's11');
-fs.rmSync(S11_DATA, { recursive: true, force: true });
+const S11_DATA = freshDataDir('s11');
 const S11_DIR = `${OUT}/session`; fs.rmSync(S11_DIR, { recursive: true, force: true }); fs.mkdirSync(S11_DIR);
 const S11_GONE = `${S11_DIR}/gone.parquet`;
 fs.copyFileSync(`${FIX}/dict.parquet`, S11_GONE);
@@ -980,7 +986,7 @@ fs.rmSync(S11_GONE);
 // "Relaunch": the two surviving tabs come back as they were; the deleted
 // file's tab does not, and the notice says so.
 await scenario('S11-session-restore', async ({ page, bridge }) => {
-  await page.waitForFunction(() => document.querySelectorAll('[title^="Close tab"]').length === 2, null, { timeout: 15000 }).catch(() => {});
+  await waitTabs(page, 2).catch(() => {});
   await waitGrid(page);
   check('S11r.tabs', (await tabNames(page)).join(',') === 'multi_rowgroup.parquet,one_row.parquet', `tabs=${await tabNames(page)}`);
   check('S11r.activeFallsBackToFirst', (await activeTabName(page)) === 'multi_rowgroup.parquet', `active=${await activeTabName(page)} (the active tab's file is gone)`);
@@ -1072,7 +1078,7 @@ await scenario('S11-session-off', async ({ page, bridge }) => {
 // The setting back on: the tabs the store kept through the launch above.
 await scenario('S11-session-on-again', async ({ page, bridge }) => {
   const stored = (await bridge.call('list_session_tabs')).tabs.map(t => base(t.path));
-  await page.waitForFunction((n) => document.querySelectorAll('[title^="Close tab"]').length === n, stored.length, { timeout: 15000 }).catch(() => {});
+  await waitTabs(page, stored.length).catch(() => {});
   check('S11a.restored', stored.length > 0 && (await tabNames(page)).join(',') === stored.join(','), `tabs=${await tabNames(page)} stored=${stored}`);
 }, { dataDir: S11_DATA });
 
@@ -1081,8 +1087,7 @@ await scenario('S11-session-on-again', async ({ page, bridge }) => {
 // `file-drop` event a drag and drop does (`deliver_opened` in lib.rs). Cold
 // start — the event arrives before the webview listens — is acted out by
 // seeding the bridge's PendingOpen; warm start is the event itself.
-const S12_DATA = path.join(OUT, 'data', 's12');
-fs.rmSync(S12_DATA, { recursive: true, force: true });
+const S12_DATA = freshDataDir('s12');
 const S12_JA = `${FIX}/paths/日本語ファイル.parquet`;
 const S12_HASH = `${FIX}/paths/hash#1.parquet`;
 
@@ -1093,7 +1098,7 @@ await scenario('S12-finder-seed', async ({ page }) => {
 }, { dataDir: S12_DATA });
 
 await scenario('S12-finder', async ({ page, bridge }) => {
-  await page.waitForFunction(() => document.querySelectorAll('[title^="Close tab"]').length === 2, null, { timeout: 15000 }).catch(() => {});
+  await waitTabs(page, 2).catch(() => {});
   await waitGrid(page);
   check('S12.coldTabs', (await tabNames(page)).join(',') === 'multi_rowgroup.parquet,日本語ファイル.parquet', `tabs=${await tabNames(page)}`);
   check('S12.coldActive', (await activeTabName(page)) === '日本語ファイル.parquet', `active=${await activeTabName(page)} (the file must not be pushed behind the restored tabs)`);
@@ -1108,7 +1113,7 @@ await scenario('S12-finder', async ({ page, bridge }) => {
 
   // Warm start: the window is already up.
   await finderOpen(page, [S12_HASH]);
-  await page.waitForFunction(() => document.querySelectorAll('[title^="Close tab"]').length === 3, null, { timeout: 15000 }).catch(() => {});
+  await waitTabs(page, 3).catch(() => {});
   await waitGrid(page);
   check('S12.warm', (await activeTabName(page)) === 'hash#1.parquet' && (await footer(page))?.startsWith('Showing 1 to 3'), `active=${await activeTabName(page)} footer=${await footer(page)}`);
 
@@ -1126,9 +1131,7 @@ await scenario('S12-finder', async ({ page, bridge }) => {
 // `sample_file_path` with the checkout's backend/resources/sample.parquet —
 // the same bytes the bundle carries. A tab like any other, kept in the
 // session, but never in Recent Files.
-const S13_DATA = path.join(OUT, 'data', 's13');
-fs.rmSync(S13_DATA, { recursive: true, force: true });
-const S13_SAMPLE = path.join(ROOT, 'backend', 'resources', 'sample.parquet');
+const S13_DATA = freshDataDir('s13');
 
 await scenario('S13-sample', async ({ page, bridge }) => {
   await openFile(page, `${FIX}/one_row.parquet`);
@@ -1137,9 +1140,9 @@ await scenario('S13-sample', async ({ page, bridge }) => {
   // screen proper — both carry the link.
   await page.locator('[title^="Close tab"]').first().click();
   await page.locator('button:has-text("Open the sample file")').first().click();
-  await page.waitForFunction(() => [...document.querySelectorAll('h1')].some(h => h.textContent === 'sample.parquet' && h.offsetParent !== null), null, { timeout: 15000 });
+  await waitTab(page, 'sample.parquet');
   await waitGrid(page);
-  check('S13.path', bridge.log.some(l => l.cmd === 'open_parquet_file' && l.args.path === S13_SAMPLE), `open_parquet_file paths: ${bridge.log.filter(l => l.cmd === 'open_parquet_file').map(l => l.args.path)}`);
+  check('S13.path', bridge.log.some(l => l.cmd === 'open_parquet_file' && l.args.path === SAMPLE), `open_parquet_file paths: ${bridge.log.filter(l => l.cmd === 'open_parquet_file').map(l => l.args.path)}`);
   check('S13.grid', (await summary(page))?.startsWith('1,500 rows') && (await footer(page))?.startsWith('Showing 1 to 50'), `summary=${await summary(page)} footer=${await footer(page)}`);
   // The grid renders only the columns in view; the last ones are read
   // after scrolling to the far right.
@@ -1148,21 +1151,21 @@ await scenario('S13-sample', async ({ page, bridge }) => {
   await page.waitForTimeout(300);
   const lastCols = await visibleHeader(page);
   check('S13.columns', cols[0] === 'order_id' && cols.includes('unit_price') && lastCols.includes('shipped_at'), `columns=${cols} last=${lastCols}`);
-  check('S13.notRecent', !bridge.log.some(l => l.cmd === 'remember_file' && l.args.path === S13_SAMPLE) && (await bridge.call('list_recent_files')).every(f => f.name !== 'sample.parquet'), `recent=${(await bridge.call('list_recent_files')).map(f => f.name)}`);
+  check('S13.notRecent', !bridge.log.some(l => l.cmd === 'remember_file' && l.args.path === SAMPLE) && (await bridge.call('list_recent_files')).every(f => f.name !== 'sample.parquet'), `recent=${(await bridge.call('list_recent_files')).map(f => f.name)}`);
 
   // Clicking the link again with the sample open only activates its tab.
   await openFile(page, `${FIX}/one_row.parquet`);
-  await page.locator('span[title="' + S13_SAMPLE + '"]').click();
+  await page.locator('span[title="' + SAMPLE + '"]').click();
   await page.waitForTimeout(200);
   check('S13.oneTab', (await tabNames(page)).join(',') === 'sample.parquet,one_row.parquet', `tabs=${await tabNames(page)}`);
   await page.waitForTimeout(600);
   const saved = await bridge.call('list_session_tabs');
-  check('S13.session', sessionPaths(saved).join(',') === 'sample.parquet,one_row.parquet' && saved.active === S13_SAMPLE, `${sessionPaths(saved)} active=${saved.active}`);
+  check('S13.session', sessionPaths(saved).join(',') === 'sample.parquet,one_row.parquet' && saved.active === SAMPLE, `${sessionPaths(saved)} active=${saved.active}`);
   await screenshot(page, { path: `${OUT}/shots/S13.png` });
 }, { dataDir: S13_DATA });
 
 await scenario('S13-sample-restore', async ({ page }) => {
-  await page.waitForFunction(() => document.querySelectorAll('[title^="Close tab"]').length === 2, null, { timeout: 15000 }).catch(() => {});
+  await waitTabs(page, 2).catch(() => {});
   await waitGrid(page);
   check('S13r.tabs', (await tabNames(page)).join(',') === 'sample.parquet,one_row.parquet' && (await activeTabName(page)) === 'sample.parquet', `tabs=${await tabNames(page)} active=${await activeTabName(page)}`);
   check('S13r.grid', (await summary(page))?.startsWith('1,500 rows'), await summary(page));
@@ -1175,8 +1178,7 @@ await scenario('S13-sample-restore', async ({ page }) => {
 // the backend has no notion of a tab): the fourth
 // file brings the prompt and no tab, an open tab is still reachable, a
 // purchase lifts it at once, a refund puts it back.
-const S14_DATA = path.join(OUT, 'data', 's14');
-fs.rmSync(S14_DATA, { recursive: true, force: true });
+const S14_DATA = freshDataDir('s14');
 const S14_FILES = ['one_row', 'dict', 'numeric', 'nan', 'big_ints'].map(n => `${FIX}/${n}.parquet`);
 const promptOpen = (page) => page.locator('[data-testid="upgrade-prompt"]').isVisible().catch(() => false);
 const badge = (page) => page.locator('[data-testid="free-badge"]');
@@ -1189,7 +1191,7 @@ await scenario('S14-free-tier', async ({ page, bridge }) => {
   // second is refused before the backend hears of it — not opened and then
   // left without a tab, where nothing could evict it (CT-04).
   await Promise.all([dropFile(page, S14_FILES[2]), dropFile(page, S14_FILES[3])]);
-  await page.waitForFunction(() => document.querySelectorAll('[title^="Close tab"]').length === 3, null, { timeout: 15000 });
+  await waitTabs(page, 3);
   await page.waitForTimeout(500);
   const opened = () => bridge.log.filter(l => l.cmd === 'open_parquet_file').map(l => base(l.args.path));
   const remembered = () => bridge.log.filter(l => l.cmd === 'remember_file').map(l => base(l.args.path));
@@ -1512,7 +1514,7 @@ await scenario('S20-chart-ja-dark', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   check('S20ja.detail', (await c.detailText()) === '#1 y、1 行目。x: あ、y: 1', await c.detailText());
   await screenshot(page, { path: `${OUT}/shots/S20-ja-dark.png` });
-}, { localStorage: { 'parqsee-settings': JSON.stringify({ language: 'ja', theme: 'dark', rowsPerPage: 50 }) } });
+}, { localStorage: shotSettings('ja', 'dark') });
 
 // ---------------------------------------------------------------- S20-line the line chart
 // A date or timestamp X asks for a line, so these are the only charts the
@@ -1765,7 +1767,7 @@ await scenario('S20-pie-ja-dark', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   check('S20pieJa.detail', (await c.detailText()) === 'あ: 3（75.0%）', await c.detailText());
   await screenshot(page, { path: `${OUT}/shots/S20-pie-ja-dark.png` });
-}, { localStorage: { 'parqsee-settings': JSON.stringify({ language: 'ja', theme: 'dark', rowsPerPage: 50 }) } });
+}, { localStorage: shotSettings('ja', 'dark') });
 
 
 // ---------------------------------------------------------------- S22 the profile of a SQL result
@@ -1925,7 +1927,7 @@ await scenario('S21-sort', async ({ page, bridge }) => {
 
 // "Relaunch": the tab comes back sorted.
 await scenario('S21-sort-restore', async ({ page, bridge }) => {
-  await page.waitForFunction(() => document.querySelectorAll('[title^="Close tab"]').length === 1, null, { timeout: 15000 }).catch(() => {});
+  await waitTabs(page, 1).catch(() => {});
   await waitGrid(page);
   const r = await visibleGrid(page);
   const aria = await act(page).locator('thead th[title="id"]').getAttribute('aria-sort');

@@ -13,7 +13,7 @@ use crate::models::SortSpec;
 use crate::services::parquet::{
     build_page_query, build_sorted_query, date64_as_date32, is_memory_exhausted,
     json_unsafe_to_strings, nested_to_json_strings, sort_order, SortOrder,
-    plan_query_checked, range_reader, sorted_page_batches, where_clause, ParquetCache, ResultCachePolicy,
+    plan_query_checked, range_reader, sorted_page_batches, sql_error, where_clause, ParquetCache, ResultCachePolicy,
 };
 
 /// Rows are decoded and written one batch at a time, so exports run in
@@ -220,13 +220,7 @@ async fn export_data_with(
             let staging = staging_path.clone();
             tokio::task::spawn_blocking(move || {
                 let schema = batches.first().map(|batch| batch.schema());
-                let mut writer = RowWriter::create(format, &staging)?;
-                let mut rows = 0;
-                for batch in batches {
-                    rows += writer.write(&batch)?;
-                }
-                writer.finish(schema)?;
-                Ok(rows)
+                write_rows(format, &staging, schema, batches.into_iter().map(Ok))
             }).await.map_err(|e| format!("Export task failed: {}", e))?
         }
         (None, None) => {
@@ -459,13 +453,27 @@ fn export_range(
 ) -> Result<usize, String> {
     let reader = range_reader(source_path, offset, limit, EXPORT_BATCH_SIZE)?;
     let schema = reader.schema();
+    write_rows(format, staging_path, Some(schema), reader.map(|batch| batch.map_err(|e| e.to_string())))
+}
 
+/// Write `batches` to the staging file in `format` and say how many rows
+/// went out. Every export ends here, whichever way its rows were read — a
+/// page already in memory, the parquet reader, a query's stream — so the
+/// three cannot come to differ in how a file is started and finished.
+/// `schema` is what an export with no rows still has to write (a CSV's
+/// header); a batch that failed to arrive ends the export with its error.
+fn write_rows(
+    format: ExportFormat,
+    staging_path: &str,
+    schema: Option<SchemaRef>,
+    batches: impl IntoIterator<Item = Result<RecordBatch, String>>,
+) -> Result<usize, String> {
     let mut writer = RowWriter::create(format, staging_path)?;
     let mut rows_written = 0usize;
-    for batch in reader {
-        rows_written += writer.write(&batch.map_err(|e| e.to_string())?)?;
+    for batch in batches {
+        rows_written += writer.write(&batch?)?;
     }
-    writer.finish(Some(schema))?;
+    writer.finish(schema)?;
     Ok(rows_written)
 }
 
@@ -495,7 +503,7 @@ async fn export_query(
     let df = ctx
         .execute_logical_plan(plan)
             .await
-        .map_err(|e| format!("SQL execution failed: {}", e))?;
+        .map_err(sql_error)?;
 
     let mut stream = df
         .execute_stream()
@@ -510,14 +518,8 @@ async fn export_query(
     let staging = staging_path.to_string();
     let schema = stream.schema();
     let (tx, rx) = std::sync::mpsc::sync_channel::<RecordBatch>(4);
-    let writer_task = tokio::task::spawn_blocking(move || -> Result<usize, String> {
-        let mut writer = RowWriter::create(format, &staging)?;
-        let mut rows_written = 0usize;
-        for batch in rx {
-            rows_written += writer.write(&batch)?;
-        }
-        writer.finish(Some(schema))?;
-        Ok(rows_written)
+    let writer_task = tokio::task::spawn_blocking(move || {
+        write_rows(format, &staging, Some(schema), rx.into_iter().map(Ok))
     });
 
     let mut stream_error: Option<String> = None;
@@ -565,6 +567,13 @@ mod tests {
 
     fn temp_path(name: &str) -> PathBuf {
         test_support::temp_path("export", name)
+    }
+
+    /// An exported CSV as text, without the byte-order mark every CSV export
+    /// starts with (for Excel) — which no assertion on the rows is about.
+    fn csv_text(path: &Path) -> String {
+        let text = std::fs::read_to_string(path).unwrap();
+        text.trim_start_matches('\u{feff}').to_string()
     }
 
     #[test]
@@ -821,8 +830,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 2);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let text = text.trim_start_matches('\u{feff}');
+        let text = csv_text(&out);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "id,name,score");
         assert_eq!(lines[1], "2,,1.5");
@@ -899,8 +907,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 3);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "id,name,score");
         assert_eq!(lines.len(), 4);
 
@@ -909,8 +917,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 1);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         // The second row of the filtered result, not of the file.
         assert_eq!(lines[1], "3,\"c, d\",2.5");
     }
@@ -935,8 +943,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 4);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines, ["id,name,score", "2,,1.5", "4,e,3.5", "3,\"c, d\",2.5", "1,a,0.5"]);
 
         // The second and third rows of the sorted result, with a filter on top.
@@ -945,8 +953,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 2);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines, ["id,name,score", "4,e,3.5", "3,\"c, d\",2.5"]);
 
         // A sort by a column the file does not have is refused before any
@@ -973,8 +981,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 0);
-        let text = std::fs::read_to_string(&out).unwrap();
-        assert_eq!(text.trim_start_matches('\u{feff}'), "id,name,score\n");
+        assert_eq!(csv_text(&out), "id,name,score\n");
 
         // The unfiltered path reads its schema from the file rather than
         // from a batch, so a range past the last row says the same.
@@ -983,8 +990,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 0);
-        let text = std::fs::read_to_string(&out).unwrap();
-        assert_eq!(text.trim_start_matches('\u{feff}'), "id,name,score\n");
+        assert_eq!(csv_text(&out), "id,name,score\n");
 
         // And the sorted path, which was the one that already did.
         let out = temp_path("no_rows_sorted.csv");
@@ -993,8 +999,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 0);
-        let text = std::fs::read_to_string(&out).unwrap();
-        assert_eq!(text.trim_start_matches('\u{feff}'), "id,name,score\n");
+        assert_eq!(csv_text(&out), "id,name,score\n");
 
         // JSON has no header to write; an empty array is the whole answer.
         let out = temp_path("no_rows.json");
@@ -1060,8 +1065,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(n, 1);
-        let text = std::fs::read_to_string(&out).unwrap();
-        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        let text = csv_text(&out);
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "tags");
         assert_eq!(lines[1], r#""[""a"",""b""]""#);
     }
@@ -1295,8 +1300,7 @@ mod tests {
             .unwrap();
         assert_eq!(n, 2);
 
-        let text = std::fs::read_to_string(&out).unwrap();
-        let text = text.trim_start_matches('\u{feff}');
+        let text = csv_text(&out);
         let lines: Vec<&str> = text.lines().collect();
         // No value below holds a comma, so the cells split cleanly.
         let header: Vec<&str> = lines[0].split(',').collect();

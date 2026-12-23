@@ -75,10 +75,9 @@ struct FileVersion {
 impl FileVersion {
     // Call only after a metadata/session fill has acquired sandbox access.
     fn read(path: &str) -> Result<Self, String> {
-        // Worded like the reader's own failure: opening a file is where this
-        // is reached first, and a file that is gone or unreadable must read
-        // the same on the error screen whichever of the two noticed.
-        let metadata = std::fs::metadata(path).map_err(|e| format!("Cannot open {path}: {e}"))?;
+        // Worded like the reader's own failure (`open_error`): opening a
+        // file is where this is reached first.
+        let metadata = std::fs::metadata(path).map_err(|e| open_error(path, e))?;
         Ok(Self {
             size: metadata.len(),
             modified: metadata.modified().map_err(|e| format!("Cannot read modification time for {path}: {e}"))?,
@@ -630,9 +629,30 @@ fn column_kind(field: &parquet::schema::types::Type) -> ColumnKind {
     }
 }
 
+/// A file that could not be opened at all. One wording for every place
+/// that notices: the version check ahead of a read and the readers
+/// themselves reach a missing or unreadable file in no fixed order, and the
+/// error screen must read the same whichever got there first.
+fn open_error(path: &str, e: impl std::fmt::Display) -> String {
+    format!("Cannot open {path}: {e}")
+}
+
+/// A file that opened and then could not be read as rows — a reader that
+/// would not build, a batch that would not decode.
+fn read_error(path: &str, e: impl std::fmt::Display) -> String {
+    format!("Failed to read parquet file {path}: {e}")
+}
+
+/// A query DataFusion refused to plan or to start. The SQL view shows this
+/// as it is, and the filtered grid and the export report a bad filter with
+/// the same words.
+pub(crate) fn sql_error(e: impl std::fmt::Display) -> String {
+    format!("SQL execution failed: {e}")
+}
+
 /// Open a parquet file for reading. Shared by metadata inspection and export.
 pub fn open_file_reader(path: &str) -> Result<SerializedFileReader<File>, String> {
-    let file = File::open(path).map_err(|e| format!("Cannot open {}: {}", path, e))?;
+    let file = File::open(path).map_err(|e| open_error(path, e))?;
     SerializedFileReader::new(file).map_err(|e| e.to_string())
 }
 
@@ -640,7 +660,7 @@ pub fn open_file_reader(path: &str) -> Result<SerializedFileReader<File>, String
 /// range and a sorted page's read by position both build on it, and both
 /// report a file they cannot open the same way.
 fn open_reader_builder(path: &str) -> Result<ParquetRecordBatchReaderBuilder<File>, String> {
-    let file = File::open(path).map_err(|e| format!("Cannot open {}: {}", path, e))?;
+    let file = File::open(path).map_err(|e| open_error(path, e))?;
     ParquetRecordBatchReaderBuilder::try_new(file)
         .map_err(|e| format!("Failed to open parquet file {}: {}", path, e))
 }
@@ -661,12 +681,8 @@ pub fn range_reader(
     let builder = open_reader_builder(path)?;
 
     let num_rows = builder.metadata().file_metadata().num_rows();
-    let total_rows = usize::try_from(num_rows).map_err(|_| {
-        format!(
-            "Failed to read parquet file {}: invalid row count {}",
-            path, num_rows
-        )
-    })?;
+    let total_rows = usize::try_from(num_rows)
+        .map_err(|_| read_error(path, format_args!("invalid row count {num_rows}")))?;
     let offset = offset.unwrap_or(0).min(total_rows);
     let limit = limit
         .unwrap_or(total_rows - offset)
@@ -677,7 +693,7 @@ pub fn range_reader(
         .with_offset(offset)
         .with_limit(limit)
         .build()
-        .map_err(|e| format!("Failed to read parquet file {}: {}", path, e))
+        .map_err(|e| read_error(path, e))
 }
 
 fn compute_metadata(path: &str) -> Result<ParquetMetadata, String> {
@@ -1200,7 +1216,7 @@ pub fn batches_to_rows(batches: &[RecordBatch]) -> Result<Vec<Value>, String> {
 }
 
 /// The largest integer a JS number represents exactly.
-const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+pub(crate) const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 fn is_float(data_type: &DataType) -> bool {
     matches!(
@@ -1504,7 +1520,7 @@ pub async fn read_data(
             let path = path.to_string();
             tokio::task::spawn_blocking(move || {
                 range_reader(&path, Some(offset), Some(limit), limit)?
-                    .map(|b| b.map_err(|e| format!("Failed to read parquet file {}: {}", path, e)))
+                    .map(|b| b.map_err(|e| read_error(&path, e)))
                     .collect::<Result<Vec<RecordBatch>, String>>()
             })
             .await
@@ -1635,7 +1651,7 @@ async fn sorted_rows(
         let owned = path.to_string();
         let batch = tokio::task::spawn_blocking(move || rows_at_positions(&owned, &positions))
             .await
-            .map_err(|e| format!("Failed to read parquet file {}: {}", path, e))??;
+            .map_err(|e| read_error(path, e))??;
         Ok((vec![batch], reusable))
     })
     .await
@@ -1680,7 +1696,7 @@ async fn run_browse_query(
     let plan = plan_query_checked(ctx, query).await?;
     let reusable = reusable_plan(&plan)?;
     let df = ctx.execute_logical_plan(plan).await
-        .map_err(|e| format!("SQL execution failed: {}", e))?;
+        .map_err(sql_error)?;
     let batches = if full_sort {
         let physical = df.create_physical_plan().await
             .map_err(|e| format!("Failed to plan sorted page: {}", e))?;
@@ -1806,9 +1822,9 @@ fn rows_at_positions(path: &str, positions: &[usize]) -> Result<RecordBatch, Str
         .with_batch_size(sorted.len())
         .with_row_selection(RowSelection::from(selectors))
         .build()
-        .map_err(|e| format!("Failed to read parquet file {}: {}", path, e))?;
+        .map_err(|e| read_error(path, e))?;
     let batches = reader
-        .map(|b| b.map_err(|e| format!("Failed to read parquet file {}: {}", path, e)))
+        .map(|b| b.map_err(|e| read_error(path, e)))
         .collect::<Result<Vec<_>, _>>()?;
     let rows = arrow::compute::concat_batches(&schema, &batches).map_err(|e| e.to_string())?;
     if rows.num_rows() != sorted.len() {
@@ -2023,7 +2039,7 @@ pub async fn execute_sql_limited(
     let mut df = ctx
         .execute_logical_plan(plan)
         .await
-        .map_err(|e| format!("SQL execution failed: {}", e))?;
+        .map_err(sql_error)?;
 
     let schema = df.schema().inner().clone();
     let qualifiers: Vec<Option<String>> = df
@@ -2072,7 +2088,7 @@ pub async fn plan_query_checked(
         .state()
         .create_logical_plan(query)
         .await
-        .map_err(|e| format!("SQL execution failed: {}", e))?;
+        .map_err(sql_error)?;
     reject_non_query(&plan)?;
     Ok(plan)
 }

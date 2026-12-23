@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, XSquare, ChevronsRight, Copy, FolderOpen, RotateCcw } from 'lucide-react';
 import { copyPath, revealInFinder } from '../../../lib/reveal';
 import { useEscapeLayer } from '../../../hooks/useEscapeLayer';
+import { useOutsideMouseDown } from '../../../hooks/useOutsideMouseDown';
 import { shortcutKeys } from '../../../lib/shortcuts';
 
 export interface TabContextMenuProps {
@@ -63,16 +64,7 @@ export const TabContextMenu: React.FC<TabContextMenuProps> = ({
     });
   }, [x, y]);
 
-  useEffect(() => {
-    const handleMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onDismiss();
-      }
-    };
-    document.addEventListener('mousedown', handleMouseDown);
-    return () => document.removeEventListener('mousedown', handleMouseDown);
-  }, [onDismiss]);
-
+  useOutsideMouseDown(() => menuRef.current, onDismiss);
   useEscapeLayer(onDismiss);
 
   const handleCopyPath = useCallback(() => copyPath(path), [path]);

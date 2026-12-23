@@ -15,7 +15,7 @@
 //
 // Press Enter here to close the window.
 import { stdin } from 'node:process';
-import { launch, dropFile, writeDemoData, DEMO, FREE_STORE } from './lib.mjs';
+import { launch, dropFile, writeDemoData, shotSettings, DEMO, FREE_STORE } from './lib.mjs';
 
 const lang = process.env.UI_LANG ?? 'en';
 const theme = process.env.THEME ?? 'light';
@@ -24,7 +24,7 @@ const files = process.argv.slice(2);
 writeDemoData();
 const { page, close } = await launch({
   headless: false,
-  localStorage: { 'parqsee-settings': JSON.stringify({ theme, language: lang, rowsPerPage: 50 }) },
+  localStorage: shotSettings(lang, theme),
   iap: { ...FREE_STORE, products: process.env.NO_PRICE ? [] : FREE_STORE.products, owned: !!process.env.OWNED },
 });
 await page.evaluate((p) => { window.__dialog.open = p; }, DEMO);

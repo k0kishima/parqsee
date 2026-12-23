@@ -61,6 +61,24 @@ export interface BarGeometry {
 /** Coordinates are written to the path with enough precision for a pixel, and no more. */
 const round = (value: number) => Number(value.toFixed(3));
 
+/** The height left for the marks once the margins have their labels. */
+const plotHeightOf = (viewport: { height: number }) =>
+  Math.max(0, viewport.height - PLOT_MARGIN.top - PLOT_MARGIN.bottom);
+
+/**
+ * How many ticks the Y axis asks for: one per 50px or so, never fewer than
+ * two (an axis with one label gives no scale) nor more than eight. Every
+ * kind with a Y axis counts them the same way, so switching kinds does not
+ * change how finely the same height is ruled.
+ */
+const yTickCount = (plotHeight: number) => Math.max(2, Math.min(8, Math.floor(plotHeight / 50)));
+
+/** About `count` round values of a numeric axis, each placed by `scale` and labelled apart from its neighbours. */
+function numericTicks(scale: LinearScale, count: number, locale: string): AxisTick[] {
+  const { ticks, labels } = tickLabels(linearTicks(scale.domain, count), locale);
+  return ticks.map((value, i) => ({ value, position: scale(value), label: labels[i] }));
+}
+
 const MIN_BAR_WIDTH = 6;
 /** Two rows would otherwise paint bars a screen wide; a bar is a length, not an area. */
 const MAX_BAR_WIDTH = 48;
@@ -79,7 +97,7 @@ const MIN_GROUP_WIDTH = 28;
 export function barGeometry(model: ChartModel, viewport: { width: number; height: number }, locale: string): BarGeometry | null {
   if (!model.yExtent || model.series.length === 0) return null;
   const seriesCount = model.series.length;
-  const plotHeight = Math.max(0, viewport.height - PLOT_MARGIN.top - PLOT_MARGIN.bottom);
+  const plotHeight = plotHeightOf(viewport);
   const groupWidth = Math.max(MIN_GROUP_WIDTH, seriesCount * (MIN_BAR_WIDTH + BAR_GAP) + GROUP_PADDING);
   // Spread the groups over the viewport when they fit, else give each its minimum.
   const pitch = Math.max(groupWidth, model.rows.length > 0 ? Math.max(0, viewport.width) / model.rows.length : groupWidth);
@@ -91,8 +109,7 @@ export function barGeometry(model: ChartModel, viewport: { width: number; height
   const domain = barDomain(model.yExtent);
   const yScale = linearScale(domain, [PLOT_MARGIN.top + plotHeight, PLOT_MARGIN.top]);
   const baseline = yScale(0);
-  const { ticks, labels } = tickLabels(linearTicks(domain, Math.max(2, Math.min(8, Math.floor(plotHeight / 50)))), locale);
-  const yTicks = ticks.map((value, i) => ({ value, position: yScale(value), label: labels[i] }));
+  const yTicks = numericTicks(yScale, yTickCount(plotHeight), locale);
 
   const groups: BarGroup[] = model.rows.map((row, i) => ({
     rowIndex: row.rowIndex,
@@ -239,7 +256,7 @@ function cartesianAxes(
   if (!model.yExtent || !model.xExtent) return null;
   const kind = model.x?.kind;
   const overTime = kind === 'date' || kind === 'timestamp';
-  const plotHeight = Math.max(0, viewport.height - PLOT_MARGIN.top - PLOT_MARGIN.bottom);
+  const plotHeight = plotHeightOf(viewport);
   const contentWidth = Math.max(0, viewport.width);
   const plotWidth = Math.max(1, contentWidth - PLOT_INSET * 2);
 
@@ -251,8 +268,7 @@ function cartesianAxes(
   const yDomain = paddedDomain(model.yExtent);
   const yScale = linearScale(yDomain, [PLOT_MARGIN.top + plotHeight, PLOT_MARGIN.top]);
 
-  const yLabels = tickLabels(linearTicks(yDomain, Math.max(2, Math.min(8, Math.floor(plotHeight / 50)))), locale);
-  const yTicks = yLabels.ticks.map((value, i) => ({ value, position: yScale(value), label: yLabels.labels[i] }));
+  const yTicks = numericTicks(yScale, yTickCount(plotHeight), locale);
 
   // A label needs about 120px of its own; the step is the finest that fits.
   const xCount = Math.max(2, Math.floor(plotWidth / 120));
@@ -263,8 +279,7 @@ function cartesianAxes(
     xTicks = axis.ticks.map((value, i) => ({ value, position: xScale(value), label: axis.labels[i] }));
     xDates = timeAxisDates(xDomain, axis.step.unit);
   } else {
-    const labels = tickLabels(linearTicks(xDomain, xCount), locale);
-    xTicks = labels.ticks.map((value, i) => ({ value, position: xScale(value), label: labels.labels[i] }));
+    xTicks = numericTicks(xScale, xCount, locale);
   }
   return { contentWidth, plotHeight, xScale, yScale, xTicks, yTicks, xDates };
 }

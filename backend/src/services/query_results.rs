@@ -137,9 +137,7 @@ impl QueryResults {
     /// order (`ParquetCache::get_or_create_session`).
     pub fn session(&self, id: &str) -> Result<SessionContext, String> {
         let held = self.kept.lock().unwrap();
-        let kept = held
-            .get(id)
-            .ok_or_else(|| "This result is no longer available. Run the query again.".to_string())?;
+        let kept = still_kept(&held, id)?;
         let table = MemTable::try_new(kept.schema.clone(), vec![kept.batches.clone()])
             .map_err(|e| format!("Failed to read the result: {e}"))?;
         let config = SessionConfig::new().with_target_partitions(1);
@@ -153,9 +151,7 @@ impl QueryResults {
     /// have — what a profile needs before it can choose a chart for them.
     pub fn column(&self, id: &str, index: usize) -> Result<(String, arrow::datatypes::DataType), String> {
         let held = self.kept.lock().unwrap();
-        let kept = held
-            .get(id)
-            .ok_or_else(|| "This result is no longer available. Run the query again.".to_string())?;
+        let kept = still_kept(&held, id)?;
         let field = kept
             .schema
             .fields()
@@ -169,9 +165,7 @@ impl QueryResults {
     /// by the names the query gave.
     pub fn names(&self, id: &str) -> Result<Vec<String>, String> {
         let held = self.kept.lock().unwrap();
-        held.get(id)
-            .map(|kept| kept.names.clone())
-            .ok_or_else(|| "This result is no longer available. Run the query again.".to_string())
+        still_kept(&held, id).map(|kept| kept.names.clone())
     }
 
     /// Let go of a result the webview will not ask about again: a query
@@ -185,6 +179,14 @@ impl QueryResults {
         let held = self.kept.lock().unwrap();
         (held.len(), held.values().map(|k| k.bytes).sum())
     }
+}
+
+/// The result `id` names, or what to tell someone who asked about one that
+/// was released or dropped for room: the rows are gone, and the query that
+/// produced them is the only way back.
+fn still_kept<'a>(held: &'a HashMap<String, Kept>, id: &str) -> Result<&'a Kept, String> {
+    held.get(id)
+        .ok_or_else(|| "This result is no longer available. Run the query again.".to_string())
 }
 
 /// Drop the oldest results until the caps are met. `keep_id` is the one

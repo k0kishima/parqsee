@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { LINE_MARK_RADIUS, type LineGeometry, type PlottedPoint } from '../../lib/chart-geometry';
 import type { ChartModel } from '../../lib/chart-types';
 import { seriesColor, seriesDash } from '../chart-style';
-import { CartesianAxisLabels, CartesianGrid, type MarkRef } from './chart-chrome';
+import { CartesianAxisLabels, CartesianGrid, PlotSvg, type MarkRef } from './chart-chrome';
 
 interface LineChartProps {
   model: ChartModel;
@@ -35,15 +35,7 @@ export function LineChart({ model, geometry, height, selected }: LineChartProps)
   const dates = geometry.xDates ? t('viewer.query.chart.dateRange', { range: geometry.xDates.join(' – ') }) : null;
 
   return (
-    <svg
-      data-chart-kind="line"
-      width={geometry.contentWidth}
-      height={height}
-      viewBox={`0 0 ${geometry.contentWidth} ${height}`}
-      className="block shrink-0 select-none"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <PlotSvg kind="line" width={geometry.contentWidth} height={height}>
       <CartesianGrid axes={geometry} />
       <g fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">
         {geometry.series.map(series => (
@@ -65,7 +57,7 @@ export function LineChart({ model, geometry, height, selected }: LineChartProps)
         {selectedVertex && <Mark vertex={selectedVertex} selected />}
       </g>
       <CartesianAxisLabels axes={geometry} left={dates} right={zone} />
-    </svg>
+    </PlotSvg>
   );
 }
 

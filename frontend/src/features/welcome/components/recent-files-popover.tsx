@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileText, Search, X } from 'lucide-react';
 import { useRecentFiles } from '../../../contexts/RecentFilesContext';
 import { useEscapeLayer } from '../../../hooks/useEscapeLayer';
+import { useOutsideMouseDown } from '../../../hooks/useOutsideMouseDown';
 import { formatFileSize } from '../../../lib/format';
 import { matchesRecentFile, recentFileLabels } from '../lib/recent-file-labels';
 
@@ -34,17 +35,9 @@ export const RecentFilesPopover: React.FC<RecentFilesPopoverProps> = ({ onFileSe
     const labels = useMemo(() => recentFileLabels(recentFiles), [recentFiles]);
     const shown = useMemo(() => recentFiles.filter(file => matchesRecentFile(file, query)), [recentFiles, query]);
 
-    useEffect(() => {
-        const handleMouseDown = (e: MouseEvent) => {
-            const target = e.target as Node;
-            // The button that opened the panel toggles it itself.
-            const trigger = panelRef.current?.parentElement;
-            if (trigger && !trigger.contains(target)) onClose();
-        };
-        document.addEventListener('mousedown', handleMouseDown);
-        return () => document.removeEventListener('mousedown', handleMouseDown);
-    }, [onClose]);
-
+    // The button that opened the panel toggles it itself, so the wrapper
+    // the two share is what counts as inside.
+    useOutsideMouseDown(() => panelRef.current?.parentElement, onClose);
     useEscapeLayer(onClose);
 
     const pick = (path: string) => {

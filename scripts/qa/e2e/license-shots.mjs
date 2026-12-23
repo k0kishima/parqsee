@@ -19,7 +19,7 @@
 // read), restore-capped (a relaunch on the free tier with more tabs saved
 // than it keeps).
 import path from 'node:path';
-import { launch, dropFile, waitGrid, setStore, pushIapStatus, shotConfig, shotSettings, shooter, shootAll, DEMO_FILES, FREE_STORE, OUT } from './lib.mjs';
+import { launch, dropFile, waitGrid, waitTab, setStore, pushIapStatus, shotConfig, shotSettings, shooter, shootAll, DEMO_FILES, FREE_STORE, OUT } from './lib.mjs';
 
 const CONFIG = shotConfig({ scale: 1 });
 const { W, H, SCALE } = CONFIG;
@@ -39,7 +39,7 @@ const badge = (page) => page.locator('[data-testid="free-badge"]');
 async function openTabs(page, files) {
   for (const file of files) {
     await dropFile(page, file);
-    await page.waitForFunction((n) => [...document.querySelectorAll('h1')].some(h => h.textContent === n && h.offsetParent !== null), path.basename(file), { timeout: 15000 });
+    await waitTab(page, path.basename(file));
     await waitGrid(page);
   }
 }

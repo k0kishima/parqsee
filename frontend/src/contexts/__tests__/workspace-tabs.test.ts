@@ -93,20 +93,20 @@ describe('closeTabs', () => {
   };
 
   it('closes the others and leaves the tab the menu was opened on active', () => {
-    const { state } = closeTabs(five, otherTabIds(five, 'd'));
+    const { state } = closeTabs(five, otherTabIds(five.tabs, 'd'));
     expect(state.tabs.map(t => t.id)).toEqual(['d']);
     expect(state.activeTabId).toBe('d');
     expect(state.tabStates).toEqual({ d: { viewMode: 'query' } });
   });
 
   it('closes the tabs to the right and keeps the active one when it survives', () => {
-    const { state } = closeTabs(five, tabIdsAfter(five, 'c'));
+    const { state } = closeTabs(five, tabIdsAfter(five.tabs, 'c'));
     expect(state.tabs.map(t => t.id)).toEqual(['a', 'b', 'c']);
     expect(state.activeTabId).toBe('b');
   });
 
   it('falls back to the last surviving tab when the active one had no tab left to its right', () => {
-    const { state } = closeTabs({ ...five, activeTabId: 'e' }, tabIdsAfter(five, 'c'));
+    const { state } = closeTabs({ ...five, activeTabId: 'e' }, tabIdsAfter(five.tabs, 'c'));
     expect(state.activeTabId).toBe('c');
   });
 
@@ -144,13 +144,13 @@ describe('closeTabs', () => {
 
 describe('otherTabIds / tabIdsAfter', () => {
   it('lists the other tabs and the ones to the right, in order', () => {
-    expect(otherTabIds(three, 'b')).toEqual(['a', 'c']);
-    expect(tabIdsAfter(three, 'a')).toEqual(['b', 'c']);
-    expect(tabIdsAfter(three, 'c')).toEqual([]);
+    expect(otherTabIds(three.tabs, 'b')).toEqual(['a', 'c']);
+    expect(tabIdsAfter(three.tabs, 'a')).toEqual(['b', 'c']);
+    expect(tabIdsAfter(three.tabs, 'c')).toEqual([]);
   });
 
   it('has nothing to the right of a tab that is not open', () => {
-    expect(tabIdsAfter(three, 'zzz')).toEqual([]);
+    expect(tabIdsAfter(three.tabs, 'zzz')).toEqual([]);
   });
 });
 

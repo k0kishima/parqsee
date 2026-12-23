@@ -140,15 +140,19 @@ export function closeTabs(state: WorkspaceTabs, tabIds: readonly string[]): { st
   return { state: { tabs, activeTabId, tabStates }, evictPaths, closed };
 }
 
-/** The ids of every tab but `tabId`, in order. */
-export function otherTabIds(state: WorkspaceTabs, tabId: string): string[] {
-  return state.tabs.filter(t => t.id !== tabId).map(t => t.id);
+/**
+ * The ids of every tab but `tabId`, in order. Over the tabs alone, like
+ * `tabIdsAfter`: the tab bar's menu is what asks, and the tabs are all it
+ * is given.
+ */
+export function otherTabIds(tabs: readonly Tab[], tabId: string): string[] {
+  return tabs.filter(t => t.id !== tabId).map(t => t.id);
 }
 
 /** The ids of the tabs sitting to the right of `tabId`, in order. */
-export function tabIdsAfter(state: WorkspaceTabs, tabId: string): string[] {
-  const index = state.tabs.findIndex(t => t.id === tabId);
-  return index === -1 ? [] : state.tabs.slice(index + 1).map(t => t.id);
+export function tabIdsAfter(tabs: readonly Tab[], tabId: string): string[] {
+  const index = tabs.findIndex(t => t.id === tabId);
+  return index === -1 ? [] : tabs.slice(index + 1).map(t => t.id);
 }
 
 /** Make `tabId` active; an id that is not open leaves the state as it is. */

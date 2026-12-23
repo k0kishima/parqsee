@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as pollDelay } from 'node:timers/promises';
-import { FIX, OUT, dropFile, check, FREE_STORE, setStore, pushIapStatus, activePanel } from './lib.mjs';
+import { FIX, OUT, dropFile, check, FREE_STORE, setStore, pushIapStatus, activePanel, applyFilter } from './lib.mjs';
 import { scenario, screenshot } from './runner.mjs';
 
 const active = activePanel;
@@ -19,12 +19,6 @@ async function until(predicate, label) {
     if (Date.now() > deadline) throw new Error(`Timed out: ${label}`);
     await pollDelay(20);
   }
-}
-async function apply(page, column, value) {
-  const form = active(page).locator('form').first();
-  await form.locator('select').first().selectOption(column);
-  await form.locator('input[type=text]').fill(value);
-  await form.locator('button[type=submit]').click();
 }
 
 export async function exploratoryScenarios() {
@@ -52,7 +46,7 @@ export async function exploratoryScenarios() {
       return value;
     };
     try {
-      await apply(page, 'grp', '3');
+      await applyFilter(page, 'grp', '3');
       await until(() => held, 'real filtered read completed');
       await tabs(page).first().click();
       await page.getByText('Drop your Parquet file here').waitFor();
@@ -73,7 +67,7 @@ export async function exploratoryScenarios() {
 
   await scenario('S16-export-retry', async ({ page, dataDir }) => {
     await open(page, `${FIX}/multi_rowgroup.parquet`);
-    await apply(page, 'id', '5');
+    await applyFilter(page, 'id', '5');
     await footer(page).filter({ hasText: 'of 1 entries' }).waitFor();
     await active(page).getByRole('button', { name: 'Export', exact: true }).click();
     const modal = page.getByRole('dialog');

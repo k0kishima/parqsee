@@ -155,6 +155,29 @@ export function ChartTooltip({ text, style }: { text: string; style: React.CSSPr
 }
 
 /**
+ * The SVG a scrolling plot is drawn in: exactly as wide as its marks need,
+ * so the pane scrolls it under the Y axis drawn beside it, and hidden from
+ * assistive technology, which reads the chart from the details box and the
+ * summary instead. `data-chart-kind` is what tells the kinds apart from
+ * outside — the e2e suite waits on it.
+ */
+export function PlotSvg({ kind, width, height, children }: { kind: string; width: number; height: number; children: React.ReactNode }) {
+  return (
+    <svg
+      data-chart-kind={kind}
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className="block shrink-0 select-none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/**
  * The grid behind a plot drawn against two continuous axes: a rule at
  * every tick, the axis line along the bottom, and a rule at zero when the
  * Y domain crosses it — the Y axis is not forced to include zero, so a
