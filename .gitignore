@@ -35,3 +35,6 @@ scripts/qa/fixtures/
 # branch, never committed. CLAUDE.md says what to do with their contents
 # before the branch merges.
 /spec-*.md
+
+# Python bytecode, written beside the scripts under scripts/ when one imports another
+__pycache__/
