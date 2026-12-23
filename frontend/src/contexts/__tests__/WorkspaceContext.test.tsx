@@ -16,7 +16,10 @@ import { listen } from '@tauri-apps/api/event';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useAppCommand } from '../../lib/app-commands';
 
-vi.mock('../../lib/tauri', () => ({ isTauri: () => true }));
+vi.mock('../../lib/tauri', async importOriginal => ({
+  ...await importOriginal<typeof import('../../lib/tauri')>(),
+  isTauri: () => true,
+}));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('../../features/workspace/api', () => ({
   listWorkspaceRoots: vi.fn(async () => []),
@@ -175,7 +178,7 @@ describe('WorkspaceProvider tabs', () => {
     expect(result.current.tabs).toEqual([]);
     // One failure, reported once by the request that made it.
     expect(alerted).toHaveBeenCalledTimes(1);
-    expect(alerted).toHaveBeenCalledWith('common.openFailed: Error: corrupt');
+    expect(alerted).toHaveBeenCalledWith('common.openFailed: corrupt');
     alerted.mockRestore();
     logged.mockRestore();
   });
@@ -832,7 +835,7 @@ describe('WorkspaceProvider on the free tier', () => {
     vi.mocked(openParquetFile).mockRejectedValueOnce(new Error('corrupt'));
     await act(() => result.current.openParquetFile('/data/c.parquet'));
     expect(result.current.tabs).toHaveLength(2);
-    expect(alerted).toHaveBeenCalledWith('common.openFailed: Error: corrupt');
+    expect(alerted).toHaveBeenCalledWith('common.openFailed: corrupt');
     await act(() => result.current.openParquetFile('/data/d.parquet'));
     expect(result.current.tabs.map(t => t.name)).toEqual(['a.parquet', 'b.parquet', 'd.parquet']);
     expect(license.showUpgrade).not.toHaveBeenCalled();
@@ -1115,7 +1118,7 @@ describe('WorkspaceProvider files dropped on the window', () => {
 
     await waitFor(() => expect(result.current.tabs.map(t => t.path)).toEqual(['/data/good.parquet']));
     expect(alerted).toHaveBeenCalledTimes(1);
-    expect(alerted).toHaveBeenCalledWith('common.openFailed: Error: corrupt');
+    expect(alerted).toHaveBeenCalledWith('common.openFailed: corrupt');
     alerted.mockRestore();
     logged.mockRestore();
   });
