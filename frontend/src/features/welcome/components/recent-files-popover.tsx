@@ -28,7 +28,7 @@ interface RecentFilesPopoverProps {
  */
 export const RecentFilesPopover: React.FC<RecentFilesPopoverProps> = ({ onFileSelect, onClose }) => {
     const { recentFiles, removeRecentFile, clearRecentFiles } = useRecentFiles();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
     const [query, setQuery] = useState('');
 
@@ -112,7 +112,7 @@ export const RecentFilesPopover: React.FC<RecentFilesPopoverProps> = ({ onFileSe
                                     </span>
                                     <span className="shrink-0 text-right">
                                         <span className="block text-[11px] text-secondary">{formatFileSize(file.size)}</span>
-                                        <span className="block text-[11px] text-tertiary">{new Date(file.last_accessed).toLocaleDateString()}</span>
+                                        <span className="block text-[11px] text-tertiary">{new Date(file.last_accessed).toLocaleDateString(i18n.language)}</span>
                                     </span>
                                 </button>
                                 <button

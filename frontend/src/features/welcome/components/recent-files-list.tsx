@@ -16,7 +16,7 @@ export const WELCOME_RECENT_LIMIT = 5;
 
 export const RecentFilesList: React.FC<RecentFilesListProps> = ({ onFileSelect }) => {
     const { recentFiles, removeRecentFile, clearRecentFiles } = useRecentFiles();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [showAll, setShowAll] = useState(false);
     const folded = recentFiles.length > WELCOME_RECENT_LIMIT && !showAll;
     const shown = folded ? recentFiles.slice(0, WELCOME_RECENT_LIMIT) : recentFiles;
@@ -83,7 +83,7 @@ export const RecentFilesList: React.FC<RecentFilesListProps> = ({ onFileSelect }
                                             {formatFileSize(file.size)}
                                         </p>
                                         <p className="text-xs text-slate-500 dark:text-gray-500">
-                                            {new Date(file.last_accessed).toLocaleString()}
+                                            {new Date(file.last_accessed).toLocaleString(i18n.language)}
                                         </p>
                                     </div>
                                 </div>

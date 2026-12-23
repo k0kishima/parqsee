@@ -56,7 +56,7 @@ interface QueryResultsProps {
 }
 
 export const QueryResults: React.FC<QueryResultsProps> = ({ result, error, narrowError, isLoading, chart, profile }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
 
     if (isLoading) {
         return (
@@ -99,7 +99,7 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, error, narro
                     {t('viewer.query.rows', { count: result.rows.length })}
                     {result.truncated && (
                         <span className="ml-2 text-amber-700 dark:text-amber-400">
-                            {t('viewer.query.truncated', { max: result.max_rows.toLocaleString() })}
+                            {t('viewer.query.truncated', { max: result.max_rows.toLocaleString(i18n.language) })}
                         </span>
                     )}
                 </span>
@@ -151,10 +151,10 @@ export const QueryResults: React.FC<QueryResultsProps> = ({ result, error, narro
  * why they are named here rather than left for the row count to imply.
  */
 const NarrowedBy: React.FC<{ profile: ProfileControls; shown: number }> = ({ profile, shown }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     return (
         <div className="px-2 py-1 border-b border-primary flex flex-wrap items-center gap-2 text-xs text-secondary">
-            <span>{t('viewer.query.result.narrowed', { shown: shown.toLocaleString(), total: profile.totalRows.toLocaleString() })}</span>
+            <span>{t('viewer.query.result.narrowed', { shown: shown.toLocaleString(i18n.language), total: profile.totalRows.toLocaleString(i18n.language) })}</span>
             <ul className="flex flex-wrap items-center gap-1">
                 {profile.conditions.map((condition, index) => (
                     <li key={`${condition.columnIndex}-${condition.operator}-${condition.sql}`}>
