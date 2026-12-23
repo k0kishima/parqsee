@@ -4,7 +4,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { useRecentFiles } from './RecentFilesContext';
 import { useSettings } from './SettingsContext';
 import { useLicense } from './LicenseContext';
-import { isTauri } from '../lib/tauri';
+import { isTauri, toErrorMessage } from '../lib/tauri';
 import { useTauriEvent } from '../hooks/useTauriEvent';
 import { getFileName, isParquetPath, PARQUET_EXTENSION } from '../lib/path';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -577,7 +577,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             return await opening;
         } catch (error) {
             console.error("Failed to open parquet file:", error);
-            alert(i18n.t('common.openFailed', { reason: String(error) }));
+            alert(i18n.t('common.openFailed', { reason: toErrorMessage(error) }));
             return 'failed';
         } finally {
             openingFiles.current.delete(path);
@@ -631,7 +631,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             path = await sampleFilePath();
         } catch (error) {
             console.error('Failed to locate the sample file:', error);
-            alert(i18n.t('common.sampleFailed', { reason: String(error) }));
+            alert(i18n.t('common.sampleFailed', { reason: toErrorMessage(error) }));
             return;
         }
         await openFile(path, { remember: false });
@@ -675,7 +675,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             }
         } catch (error) {
             console.error("Failed to open folder:", error);
-            alert(i18n.t('common.openFolderFailed', { reason: String(error) }));
+            alert(i18n.t('common.openFolderFailed', { reason: toErrorMessage(error) }));
         }
     }, []);
 

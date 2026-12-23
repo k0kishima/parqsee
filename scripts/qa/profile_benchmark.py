@@ -112,15 +112,21 @@ class Call:
     """One request in flight. The bridge answers concurrently and out of
     order, so a response is matched by id rather than by arrival."""
 
-    def __init__(self, command: str) -> None:
+    def __init__(self, command: str, answered: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.command = command
         self.started = time.perf_counter()
         self.done = threading.Event()
         self.elapsed_ms: float | None = None
         self.value: Any = None
         self.error: str | None = None
+        # Called with the response instead of completing: how one step of a
+        # request made of several hands over to the next (`Bridge.profile`).
+        self.answered = answered
 
     def complete(self, response: dict[str, Any]) -> None:
+        if self.answered is not None:
+            self.answered(response)
+            return
         self.elapsed_ms = (time.perf_counter() - self.started) * 1000
         if "err" in response:
             self.error = str(response["err"])
@@ -163,8 +169,8 @@ class Bridge:
             if call is not None:
                 call.complete(response)
 
-    def send(self, command: str, args: dict[str, Any]) -> Call:
-        call = Call(command)
+    def send(self, command: str, args: dict[str, Any], answered: Callable[[dict[str, Any]], None] | None = None) -> Call:
+        call = Call(command, answered)
         with self.lock:
             self.sequence += 1
             identifier = self.sequence
@@ -177,6 +183,35 @@ class Bridge:
 
     def call(self, command: str, args: dict[str, Any]) -> tuple[float, Any]:
         return self.send(command, args).wait(self.timeout)
+
+    def profile(self, args: dict[str, Any]) -> Call:
+        """A column's whole profile, the way the panel asks for it: the
+        counts, then the chart of the same column and rows with those counts
+        handed back (`profile_column_counts`, `profile_column_chart`). The
+        chart is requested the moment the counts answer, as the panel does.
+
+        One call stands for both, timed from the first request to the second
+        answer, and its value is the counts with the chart under `chart`. A
+        refusal of either step is the profile's error.
+        """
+        whole = Call("profile")
+
+        def counted(response: dict[str, Any]) -> None:
+            if "err" in response:
+                whole.complete(response)
+                return
+            counts = response.get("ok")
+
+            def charted(answer: dict[str, Any]) -> None:
+                whole.complete(answer if "err" in answer else {"ok": {**counts, "chart": answer.get("ok")}})
+
+            self.send("profile_column_chart", {**args, "counts": counts}, charted)
+
+        self.send("profile_column_counts", args, counted)
+        return whole
+
+    def profile_now(self, args: dict[str, Any]) -> tuple[float, Any]:
+        return self.profile(args).wait(self.timeout)
 
     def close(self) -> None:
         self.usage.stop()
@@ -309,13 +344,13 @@ def measure_columns(spawn: Spawn, dataset: str, args: argparse.Namespace) -> lis
                         reopen(bridge, dataset)
                     mark = bridge.usage.mark()
                     try:
-                        first_ms, profile = bridge.call("profile_column", request)
+                        first_ms, profile = bridge.profile_now(request)
                     except RuntimeError as error:
                         failure = str(error)
                         usage_samples.append(bridge.usage.measure(mark))
                         break
                     usage_samples.append(bridge.usage.measure(mark))
-                    repeat_ms, again = bridge.call("profile_column", request)
+                    repeat_ms, again = bridge.profile_now(request)
                     if again != profile:
                         raise RuntimeError(f"the profile of {column} under {label} changed between runs")
                     evicted.append(first_ms)
@@ -400,7 +435,7 @@ def measure_concurrency(spawn: Spawn, dataset: str, total_rows: int, args: argpa
                 if repetition:
                     reopen(bridge, dataset)
                 mark = bridge.usage.mark()
-                running = bridge.send("profile_column", profile_args(dataset, column, None))
+                running = bridge.profile(profile_args(dataset, column, None))
                 time.sleep(args.lead_ms / 1000)
                 if running.done.is_set():
                     raise RuntimeError(f"the profile of {column} finished within the lead; use a bigger dataset or a shorter lead")
@@ -468,7 +503,7 @@ def measure_pileup(spawn: Spawn, dataset: str, args: argparse.Namespace) -> dict
         started = time.perf_counter()
         calls = []
         for column in args.columns:
-            calls.append((column, bridge.send("profile_column", profile_args(dataset, column, None))))
+            calls.append((column, bridge.profile(profile_args(dataset, column, None))))
             time.sleep(args.gap_ms / 1000)
         page_ms, _ = bridge.call("read_parquet_data", page)
         answers = []
@@ -510,7 +545,7 @@ def measure_abandonment(spawn: Spawn, dataset: str, args: argparse.Namespace) ->
     column = busy_column(args)
     with fresh_bridge(spawn, dataset) as bridge:
         mark = bridge.usage.mark()
-        running = bridge.send("profile_column", profile_args(dataset, column, None))
+        running = bridge.profile(profile_args(dataset, column, None))
         time.sleep(args.lead_ms / 1000)
         if running.done.is_set():
             raise RuntimeError(f"the profile of {column} finished within the lead; use a bigger dataset or a shorter lead")

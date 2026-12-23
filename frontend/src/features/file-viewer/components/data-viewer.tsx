@@ -87,7 +87,7 @@ function problemHeadline(problem: DataProblem): string {
 
 function DataViewerComponent({ filePath, onClose, initialState, onStateChange, isActiveRef, toolbarSlot, onAbandonedLoad }: DataViewerProps) {
   const { settings, updateSettings } = useSettings();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [metadata, setMetadata] = useState<ParquetMetadata | null>(null);
   const [data, setData] = useState<RowData[]>([]);
@@ -570,7 +570,7 @@ function DataViewerComponent({ filePath, onClose, initialState, onStateChange, i
     <>
       {metadata && (
         <span className="text-xs whitespace-nowrap truncate text-slate-500 dark:text-gray-400">
-          {t('viewer.summary', { rows: totalRows.toLocaleString(), columns: metadata.num_columns })}
+          {t('viewer.summary', { rows: totalRows.toLocaleString(i18n.language), columns: metadata.num_columns })}
         </span>
       )}
       {/* Inline, so an open search never covers the buttons beside it. */}
@@ -744,7 +744,7 @@ function DataViewerComponent({ filePath, onClose, initialState, onStateChange, i
                   {t('viewer.pagination.showing', {
                     start: shownRows.startRow,
                     end: shownRows.endRow,
-                    total: totalRows.toLocaleString()
+                    total: totalRows.toLocaleString(i18n.language)
                   })}
                 </div>
               </div>

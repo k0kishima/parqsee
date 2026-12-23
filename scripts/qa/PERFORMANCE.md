@@ -79,8 +79,9 @@ remains covered by Rust, frontend and end-to-end tests.
 The panel beside the grid is two or three scans of the column it charts, and
 what they cost cannot be read off the code: it depends on the column's
 cardinality, on the filter above it and on whether `COUNT(DISTINCT)` fits the
-session's memory pool. `profile_benchmark.py` drives `profile_column` through
-the same release bridge the sort benchmark uses:
+session's memory pool. `profile_benchmark.py` drives the two commands the panel
+calls — `profile_column_counts`, then `profile_column_chart` with those counts —
+as one profile, through the same release bridge the sort benchmark uses:
 
 ```sh
 cd backend && cargo build --locked --release --example bridge && cd ..

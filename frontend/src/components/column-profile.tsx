@@ -51,10 +51,15 @@ export interface ColumnProfileViewProps {
   onAddConditions: (conditions: ProfileCondition[]) => void;
 }
 
-/** A bucket edge for the eye: thousands separators, no trailing noise. */
-function formatEdge(edge: string): string {
+/**
+ * A bucket edge for the eye: thousands separators, no trailing noise.
+ * Grouped the way the app's language groups digits, like every number in
+ * the panel — the system's locale can be a third one, and a panel in
+ * English with German separators reads as a different number.
+ */
+function formatEdge(edge: string, locale: string): string {
   const n = Number(edge);
-  return edge !== '' && Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 10 }) : edge;
+  return edge !== '' && Number.isFinite(n) ? n.toLocaleString(locale, { maximumFractionDigits: 10 }) : edge;
 }
 
 interface BarRowProps {
@@ -74,6 +79,7 @@ interface BarRowProps {
  * alone would be a thin target.
  */
 function BarRow({ label, name, count, max, action, onClick }: BarRowProps) {
+  const { i18n } = useTranslation();
   const width = max > 0 ? Math.max(count > 0 ? 1 : 0, (count / max) * 100) : 0;
   return (
     <li>
@@ -81,12 +87,12 @@ function BarRow({ label, name, count, max, action, onClick }: BarRowProps) {
         type="button"
         onClick={onClick}
         title={`${action}: ${name}`}
-        aria-label={`${name}: ${count.toLocaleString()}`}
+        aria-label={`${name}: ${count.toLocaleString(i18n.language)}`}
         className="w-full grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-2 px-1 py-0.5 rounded text-left hover:bg-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
         <span className="font-mono text-xs truncate text-primary">{label}</span>
         <span className="h-2 rounded-r-sm bg-blue-500 dark:bg-blue-400" style={{ width: `${width}%` }} aria-hidden="true" />
-        <span className="font-mono text-xs tabular-nums text-tertiary">{count.toLocaleString()}</span>
+        <span className="font-mono text-xs tabular-nums text-tertiary">{count.toLocaleString(i18n.language)}</span>
       </button>
     </li>
   );
@@ -106,8 +112,8 @@ function Stat({ label, value }: StatProps) {
   );
 }
 
-const percent = (part: number, whole: number) =>
-  whole > 0 ? `${((part / whole) * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%` : '';
+const percent = (part: number, whole: number, locale: string) =>
+  whole > 0 ? `${((part / whole) * 100).toLocaleString(locale, { maximumFractionDigits: 1 })}%` : '';
 
 /**
  * The column profile: how many rows, NULLs and distinct values the column
@@ -133,7 +139,7 @@ export function ColumnProfileView(props: ColumnProfileViewProps) {
 }
 
 function ProfileRequest({ name, typeLabel, columnRef, loadCounts, loadChart, notice, onClose, onAddConditions }: ColumnProfileViewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [counts, setCounts] = useState<ColumnCounts | null>(null);
   const [chart, setChart] = useState<ProfileChart | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -209,7 +215,7 @@ function ProfileRequest({ name, typeLabel, columnRef, loadCounts, loadChart, not
           <>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-tertiary">
               {partial
-                ? t('viewer.profile.topValues', { shown: chart.values.length, distinct: counts.distinct_count?.toLocaleString() })
+                ? t('viewer.profile.topValues', { shown: chart.values.length, distinct: counts.distinct_count?.toLocaleString(i18n.language) })
                 : t('viewer.profile.values')}
             </h3>
             <ul className="space-y-0.5">
@@ -243,7 +249,7 @@ function ProfileRequest({ name, typeLabel, columnRef, loadCounts, loadChart, not
             <h3 className="text-xs font-semibold uppercase tracking-wider text-tertiary">{t('viewer.profile.distribution')}</h3>
             <ul className="space-y-0.5">
               {chart.buckets.map(bucket => {
-                const name = `${formatEdge(bucket.lower)} – ${bucket.upper_inclusive ? '≤ ' : ''}${formatEdge(bucket.upper)}`;
+                const name = `${formatEdge(bucket.lower, i18n.language)} – ${bucket.upper_inclusive ? '≤ ' : ''}${formatEdge(bucket.upper, i18n.language)}`;
                 return (
                   <BarRow
                     key={bucket.lower}
@@ -303,10 +309,10 @@ function ProfileRequest({ name, typeLabel, columnRef, loadCounts, loadChart, not
           <div className="space-y-3">
             {notice && <p className="text-xs text-tertiary">{notice}</p>}
             <dl className="space-y-1">
-              <Stat label={t('viewer.profile.rows')} value={counts.total_rows.toLocaleString()} />
+              <Stat label={t('viewer.profile.rows')} value={counts.total_rows.toLocaleString(i18n.language)} />
               <Stat
                 label={t('viewer.profile.nulls')}
-                value={`${counts.null_count.toLocaleString()} ${percent(counts.null_count, counts.total_rows)}`.trim()}
+                value={`${counts.null_count.toLocaleString(i18n.language)} ${percent(counts.null_count, counts.total_rows, i18n.language)}`.trim()}
               />
               <Stat
                 label={t('viewer.profile.distinct')}
@@ -317,8 +323,8 @@ function ProfileRequest({ name, typeLabel, columnRef, loadCounts, loadChart, not
                       // An estimate that printed like a count would be read
                       // as one; the sign says what it is and the line below
                       // says why there is no exact number.
-                      ? t('viewer.profile.distinctApproximate', { value: counts.distinct_count.toLocaleString() })
-                      : counts.distinct_count.toLocaleString()
+                      ? t('viewer.profile.distinctApproximate', { value: counts.distinct_count.toLocaleString(i18n.language) })
+                      : counts.distinct_count.toLocaleString(i18n.language)
                 }
               />
             </dl>

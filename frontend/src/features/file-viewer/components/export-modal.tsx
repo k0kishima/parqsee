@@ -33,7 +33,7 @@ export function ExportModal({
   currentPage,
   rowsPerPage,
 }: ExportModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [exportFormat, setExportFormat] = useState<"csv" | "json">("csv");
   const [exportRange, setExportRange] = useState<ExportRange>("all");
   // Kept as the typed text: clamping on every keystroke made a cleared field
@@ -147,7 +147,7 @@ export function ExportModal({
       await sendNotification({
         title: t('export.success.title'),
         body: t('export.success.body', {
-          rows: exportedRows.toLocaleString(),
+          rows: exportedRows.toLocaleString(i18n.language),
           file: fileName
         }),
         icon: "done"
@@ -170,7 +170,7 @@ export function ExportModal({
         <ModalHeader id="export-done-title" title={t('export.success.title')} onClose={onClose} />
         <div className="px-6 py-4 space-y-2">
           <p className="text-sm text-secondary">
-            {t('export.success.body', { rows: done.rows.toLocaleString(), file: getFileName(done.path) })}
+            {t('export.success.body', { rows: done.rows.toLocaleString(i18n.language), file: getFileName(done.path) })}
           </p>
           <p className="text-xs font-mono break-all text-tertiary">{done.path}</p>
         </div>
@@ -258,7 +258,7 @@ export function ExportModal({
                 className="mr-2"
               />
               <span className="text-secondary">
-                {t('export.ranges.all', { total: totalRows.toLocaleString() })}
+                {t('export.ranges.all', { total: totalRows.toLocaleString(i18n.language) })}
               </span>
             </label>
             <label className="flex items-center">
@@ -270,7 +270,7 @@ export function ExportModal({
                 className="mr-2"
               />
               <span className="text-secondary">
-                {t('export.ranges.current', { start: pageStart.toLocaleString(), end: pageEnd.toLocaleString() })}
+                {t('export.ranges.current', { start: pageStart.toLocaleString(i18n.language), end: pageEnd.toLocaleString(i18n.language) })}
               </span>
             </label>
             <label className="flex items-center">
@@ -324,7 +324,7 @@ export function ExportModal({
           <p className="text-sm text-amber-600 dark:text-amber-400">{t('export.noRows')}</p>
         )}
         {hasRows && !rangeIsValid && (
-          <p className="text-sm text-red-600 dark:text-red-400">{t('export.invalidRange', { total: totalRows.toLocaleString() })}</p>
+          <p className="text-sm text-red-600 dark:text-red-400">{t('export.invalidRange', { total: totalRows.toLocaleString(i18n.language) })}</p>
         )}
 
         {/* Error Message */}

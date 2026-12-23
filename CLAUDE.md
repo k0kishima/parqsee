@@ -64,7 +64,8 @@ parqsee/
 │   │   ├── contexts/             # SettingsContext, RecentFilesContext, WorkspaceContext
 │   │   ├── features/             # Feature-based modules (see below)
 │   │   ├── hooks/                # Shared hooks (useDebounce, useGlobalKeydown, useColumnVirtualizer,
-│   │   │                         # useEscapeLayer: modals, popovers and menus stack, Escape closes the front one)
+│   │   │                         # useEscapeLayer: modals, popovers and menus stack, Escape closes the front one;
+│   │   │                         # useOutsideMouseDown: the same layers close on a press anywhere else)
 │   │   ├── lib/                  # Shared helpers (path, format, tauri, i18n, settings-storage,
 │   │   │                         # column-widths, filter-sql)
 │   │   ├── locales/              # en.json, ja.json
@@ -821,6 +822,14 @@ command's answer carries the higher `revision`, since the two can cross.
     save panels. `CFBundleLocalizations` in `Info.plist` is what tells
     macOS the app has Japanese at all — without it those parts stay
     English on a Japanese Mac and `navigator.language` reads `en`.
+17. A number or a date on screen is formatted for the app's language:
+    `toLocaleString(i18n.language)`, with `i18n` from `useTranslation`.
+    A bare `toLocaleString()` follows the system's locale, which is a
+    third one whenever the Mac is set to a language the app has no
+    translation for — the UI falls back to English and the digits went on
+    being grouped the German way in some panels and not in others.
+    `lib/__tests__/number-locale.test.ts` reads the sources and fails on a
+    call with no locale.
 
 ## Branches and releases
 

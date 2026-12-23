@@ -39,7 +39,7 @@ interface ResultProfilePanelProps {
 export function ResultProfilePanel({
   resultId, column, columnIndex, filter, rows, truncated, onClose, onNarrow,
 }: ResultProfilePanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // The kind the backend decided for this column, kept from the profile
   // it answered with: it is what says whether a clicked value is written
   // as a number, a quoted literal, or isnan() for a NaN.
@@ -81,7 +81,7 @@ export function ResultProfilePanel({
       requestKey={JSON.stringify([resultId, columnIndex, filter ?? ''])}
       loadCounts={loadCounts}
       loadChart={loadChart}
-      notice={truncated ? t('viewer.query.result.partialProfile', { rows: rows.toLocaleString() }) : null}
+      notice={truncated ? t('viewer.query.result.partialProfile', { rows: rows.toLocaleString(i18n.language) }) : null}
       onClose={onClose}
       onAddConditions={onAddConditions}
     />
